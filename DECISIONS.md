@@ -187,3 +187,11 @@ a false duplicate, is not.
 ## D27. A release runs every test first (2026-12-28)
 
 The release workflow calls the CI workflow, both browsers included, and publishes only if all of it passes.
+
+## D28. Personal terms are blocked at commit, and the list isn't in the repo (2026-12-28)
+
+The repo is public, and paths, machine names or an email can slip in through a log or a script. `.claude/deny-list` is a
+script that prints the terms from a private place, and the maintainer's pre-commit hook refuses new lines that contain
+one. Anybody else who clones the repo gets an empty list, so nothing changes for them.
+
+Considered: listing the terms here (it would publish what it protects); a git-ignored list (lost with the next clone).

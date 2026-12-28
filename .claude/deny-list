@@ -1,0 +1,9 @@
+#!/bin/sh
+# Prints personal terms that must never reach this public repo, one per line. A pre-commit hook on the
+# maintainer's machines checks new lines against them. The terms live in a private repo, never here;
+# without that repo this prints nothing and blocks nothing. See DECISIONS.md, D28.
+for p in tab-tender ata bin-scripts; do
+  f="$HOME/claude-hivemind/projects/$p/deny-terms"
+  [ -f "$f" ] && grep -v '^#' "$f" | grep -v '^[[:space:]]*$'
+done
+exit 0
