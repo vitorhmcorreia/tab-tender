@@ -16,6 +16,8 @@ export interface Site {
 interface Fixtures {
   /** Runs a copy of the build that already has the optional access to web pages. */
   pageAccess: boolean;
+  /** Lets pages make sound. Mute the tab first: the browser still reports it as playing. */
+  sound: boolean;
   context: BrowserContext;
   worker: Worker;
   site: Site;
@@ -24,7 +26,8 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   pageAccess: [false, { option: true }],
-  context: async ({ pageAccess }, use, info) => {
+  sound: [false, { option: true }],
+  context: async ({ pageAccess, sound }, use, info) => {
     let extension = path.resolve('dist/chromium');
     if (pageAccess) {
       const copy = info.outputPath('extension');
@@ -39,6 +42,7 @@ export const test = base.extend<Fixtures>({
     // Extensions need a real profile and the full (new headless) Chromium.
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
+      ...(sound ? { ignoreDefaultArgs: ['--mute-audio'] } : {}),
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
     await use(context);
@@ -124,6 +128,16 @@ export const forgetLeaving = (worker: Worker): Promise<void> =>
     const { attention } = await chrome.storage.session.get<{ attention: object }>('attention');
     await chrome.storage.session.set({ attention: { ...attention, left: {} } });
   });
+
+/**
+ * Pretends the 30 seconds after leaving a tab have passed, for a refresh already on hold.
+ * It wakes the engine with an event and leaves its state and alarm alone, because the
+ * engine may be writing both at this moment.
+ */
+export const graceOver = async (worker: Worker): Promise<void> => {
+  await forgetLeaving(worker);
+  await worker.evaluate(() => globalThis.dispatchEvent(new Event('online')));
+};
 
 /** Pretends the interval has passed, and the moment after leaving a tab too. */
 export const makeDue = async (worker: Worker): Promise<void> => {

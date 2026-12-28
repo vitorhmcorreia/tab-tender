@@ -11,7 +11,7 @@ import {
 } from '../shared/storage.ts';
 import { h, iconButton, localizePage, render, toast } from '../ui/dom.ts';
 import { refreshPanel, updateClocks } from './refresh.ts';
-import { savePanel } from './save.ts';
+import { forgetSets, savePanel } from './save.ts';
 import { tidyPanel } from './tidy.ts';
 import { findDuplicates } from '../core/duplicates.ts';
 
@@ -92,7 +92,12 @@ function offerUndo(text: string, ms?: number): void {
     text,
     {
       label: t('undo'),
-      run: () => void ask('undo', {}).then((r) => r && toast(t('toast_undone'))),
+      run: () =>
+        void ask('undo', {}).then((done) => {
+          forgetSets();
+          draw();
+          if (done) toast(t('toast_undone'));
+        }),
     },
     ms,
   );

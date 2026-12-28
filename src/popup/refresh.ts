@@ -4,6 +4,7 @@ import type { Timer } from '../core/types.ts';
 import { pagePattern, sitePattern } from '../core/url-match.ts';
 import { plural, t, type MessageKey } from '../shared/i18n.ts';
 import type { Scope } from '../shared/messages.ts';
+import { readState } from '../shared/storage.ts';
 import { checkbox, favicon, h, iconButton, segmented, toast } from '../ui/dom.ts';
 import { PAGE_ACCESS } from '../shared/page-access.ts';
 import type { View } from './popup.ts';
@@ -279,16 +280,16 @@ function neverLinks(view: View): HTMLElement | null {
   const site = sitePattern(tab.url);
   const page = pagePattern(tab.url);
   const { rules } = view.settings;
-  const timer = running(view).find((x) => x.tabId === tab.id);
-  const revert = async (): Promise<void> => {
+  const { timers } = view.state;
+  const revert = async (lost: Timer[]): Promise<void> => {
     await view.ask('patchSettings', { patch: { rules } });
-    if (timer && timer.origin !== 'rule') {
-      await view.ask('setTimer', { tabId: tab.id, intervalSec: timer.intervalSec });
-    }
+    await view.ask('restoreTimers', { timers: lost });
   };
   const add = async (pattern: string): Promise<void> => {
     if (!(await view.ask('neverRefresh', { pattern }))) return;
-    toast(t('toast_never', pattern), { label: t('undo'), run: () => void revert() });
+    const left = new Set((await readState()).timers.map((x) => x.tabId));
+    const lost = timers.filter((x) => !left.has(x.tabId));
+    toast(t('toast_never', pattern), { label: t('undo'), run: () => void revert(lost) });
   };
   const choice = (id: string, pattern: string, label: string): HTMLElement =>
     h(

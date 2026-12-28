@@ -26,8 +26,8 @@ It makes no network requests of its own, has no account and collects nothing.
 
 - Save all tabs into a dated folder, without pinned tabs, repeats or tracking parameters.
 - See exactly what will be saved, and untick what you don't want.
-- Optionally close the tabs afterwards. Tabs that are playing or hold unsent text stay open, and undo brings the others
-  back.
+- Optionally close the tabs afterwards. Tabs that are playing stay open, as do tabs with unsent text if you gave the
+  permission above. Undo brings the closed ones back.
 - Open a saved folder again as a set of tabs.
 
 **Tidy up**
@@ -42,15 +42,16 @@ It makes no network requests of its own, has no account and collects nothing.
 | `Alt+Shift+S` | Save this window's tabs |
 | `Alt+Shift+L` | Copy this page's clean link |
 
-You can change them in the browser's own shortcut settings. The same actions are in the right-click menu.
+You can change them in the browser's own shortcut settings. The right-click menu has the same actions except opening the
+popup, and lets you pick one of your quick intervals.
 
 ## Install
 
 Tab Tender isn't in the browser stores yet. Download the package for your browser from
 [Releases](https://github.com/vitorhmcorreia/tab-tender/releases), or [build it](#development).
 
-- **Edge, Chrome, Brave, Vivaldi:** unzip the `chromium` package. Open `edge://extensions` or `chrome://extensions`, turn
-  on Developer mode, choose **Load unpacked** and pick the folder.
+- **Edge, Chrome, Brave, Vivaldi:** unzip the `chromium` package. Open `edge://extensions` or `chrome://extensions`,
+  turn on Developer mode, choose **Load unpacked** and pick the folder.
 - **Firefox 142 or later:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick the
   `firefox` package. Firefox removes it when it closes; a permanent install needs a version signed by Mozilla.
 

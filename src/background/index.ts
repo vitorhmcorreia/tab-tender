@@ -16,6 +16,7 @@ import {
   refreshNow,
   replaceTab,
   restore,
+  restoreTimers,
   setAll,
   setEvenWhenViewing,
   setPaused,
@@ -82,7 +83,8 @@ chrome.tabs.onUpdated.addListener(
       const [settings, state] = await Promise.all([readSettings(), readState()]);
       const timer = state.timers.find((t) => t.tabId === tabId);
       // After a page load, text already in a field was put there by the page or the browser.
-      if (timer && settings.guards.typing) await watchTyping(tabId, info.status === undefined);
+      if (timer && !timer.stopped && settings.guards.typing)
+        await watchTyping(tabId, info.status === undefined);
       if (timer?.hold) await tick();
     }
   }),
@@ -167,6 +169,7 @@ serve({
   stopAll: after(async (a) => ({ count: await stopTimers({ windowId: a.scope }) })),
   setPaused: after((a) => setPaused(a.paused)),
   neverRefresh: after((a) => neverRefresh(a.pattern)),
+  restoreTimers: after((a) => restoreTimers(a.timers)),
   removeRule: after((a) => applySettings((s) => ({ ...s, rules: s.rules.filter((r) => r.id !== a.id) }))),
   patchSettings: after((a) => applySettings((s) => merge(s, a.patch))),
   importSettings: after(async (a) => {

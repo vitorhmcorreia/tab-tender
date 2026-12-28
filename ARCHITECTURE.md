@@ -24,7 +24,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `src/background/` | Browser events, the refresh engine, bookmarks, menus, badge, clipboard. |
 | `src/shared/` | Typed messages between pages and background, storage readers, translations. |
 | `src/popup/`, `src/options/`, `src/ui/` | The two pages, and the small DOM toolkit and theme they share. |
-| `src/content/typing-guard.ts` | Injected only into tabs with a timer, and only when the typing safeguard is on. |
+| `src/content/typing-guard.ts` | Injected into tabs with a timer, and into tabs about to be closed (D24), and only when the typing safeguard is on. |
 | `src/offscreen/` | A hidden page Chromium needs for copying (DECISIONS D11). |
 | `static/` | HTML, icons and texts, copied as they are. |
 | `src/manifest.json`, `scripts/build.mjs` | The common manifest, and the build that adds each browser's differences. |
@@ -59,6 +59,9 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `audible`, `typing` | Per tab: when sound last started or stopped; whether there is unsent text |
 | `undo` | What the last save or close needs to be undone |
 
+The popup keeps two small things in its own `localStorage`: the panel last used, and a "Not now" to the typing
+safeguard.
+
 ## The refresh engine
 
 `background/engine.ts` decides *when*; `core/schedule.ts` decides *what*.
@@ -76,8 +79,8 @@ is the fallback.
 4. waits half a second before the next reload, so many tabs don't load at the same moment.
 
 Calls to `tick()` during a pass cause one more pass, never two at once. If a timer is still overdue after a pass, the
-engine waits a second before trying again, and 30 seconds after an error, so a fault can never become a busy loop. Before writing, the engine checks that the user
-hasn't changed the timer in the meantime.
+engine waits a second before trying again, and 30 seconds after an error, so a fault can never become a busy loop.
+Before writing, the engine checks that the user hasn't changed the timer in the meantime.
 
 **Holding.** A held refresh keeps its place and happens when the reason ends.
 
@@ -96,7 +99,7 @@ hasn't changed the timer in the meantime.
 3. then the first matching refresh rule (`rule`).
 
 Skipping pinned tabs applies to `all` and `rule`. Stopping a rule's timer in one tab sets `stopped`, so the rule doesn't
-start it again there. It lasts until the tab closes, another rule applies, or the user presses "Start again".
+start it again there. It lasts until the tab closes or leaves the rule's pages, or the user presses "Start again".
 
 **Watching for unsent text.** `guardTyping()` runs after every change to timers and makes sure each timed tab has the
 script, however it got its timer. Before a refresh the script is added again if it is missing, for example after an
@@ -149,8 +152,9 @@ to decide whether two tabs show the same page.
 | `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers; holds for viewing, sound, no connection, typing and silent video; rules, saving, undo, shortcuts, menus, the background being stopped, a browser restart |
 | `npm run test:firefox` | The main paths in Firefox |
 
-The locked and away holds are covered by unit tests only, because a test can't lock the computer. Sound and the lost
-connection are simulated at the point where the browser reports them.
+The locked and away holds are covered by unit tests only, because a test can't lock the computer. The lost
+connection is simulated by changing what the browser reports. One test plays real sound in a muted tab; the others that
+need sound write the stored fact directly.
 
 To avoid waiting, the browser tests move a timer's `dueAt` into the past instead of changing the clock. The typing tests
 use a copy of the build with website access already granted, because a test can't click the browser's permission prompt.

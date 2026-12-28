@@ -1,4 +1,4 @@
-import { api, expect, forgetLeaving, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
+import { api, expect, graceOver, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
 
 const reasons = async (worker: Parameters<typeof state>[0]): Promise<(string | null)[]> =>
   (await state(worker)).timers.map((t) => t.hold?.reason ?? null);
@@ -43,8 +43,7 @@ test('a tab being viewed waits, also for a moment after it is left', async ({
   await expect.poll(recheckIn).toBeLessThanOrEqual(30_000);
   expect(await reasons(worker)).toEqual(['viewing']);
   expect(site.hits('/a')).toBe(1);
-  await forgetLeaving(worker);
-  await makeDue(worker);
+  await graceOver(worker);
   await expect.poll(() => site.hits('/a')).toBe(2);
   expect(await reasons(worker)).toEqual([null]);
 });
@@ -109,12 +108,7 @@ test('rules start and stop with the address, and "never" ends a running timer', 
   expect((await state(worker)).timers).toEqual([]);
 });
 
-test('pausing stops everything and resuming keeps the time left', async ({
-  context,
-  worker,
-  site,
-  popup,
-}) => {
+test('pausing stops everything until it is resumed', async ({ context, worker, site, popup }) => {
   const tab = await open(context, site.url('/a'));
   const ui = await popup(tab);
   await ui.getByRole('button', { name: '5m', exact: true }).click();
@@ -239,4 +233,27 @@ test('"never refresh" can be undone, timer included', async ({ context, worker, 
   await ui.getByRole('button', { name: 'Undo' }).click();
   await expect(ui.locator('.countdown')).toBeVisible();
   expect((await state(worker)).timers).toMatchObject([{ origin: 'tab', intervalSec: 300 }]);
+});
+
+test('undoing "never refresh" brings back every timer it ended, as it was', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const tab = await open(context, site.url('/a'));
+  await open(context, site.url('/b'));
+  const ui = await popup(tab);
+  await ui.getByRole('radio', { name: 'This window' }).check();
+  await ui.getByRole('button', { name: '10m', exact: true }).click();
+  await ui.getByRole('radio', { name: 'This tab' }).check();
+  await ui.getByLabel("Also refresh while I'm viewing it").check();
+  await expect.poll(async () => (await state(worker)).timers.some((t) => t.evenWhenViewing)).toBe(true);
+  const byTab = async (): Promise<unknown> =>
+    (await state(worker)).timers.toSorted((a, b) => a.tabId - b.tabId);
+  const before = await byTab();
+  await ui.locator('#never-site').click();
+  await expect.poll(async () => (await state(worker)).timers).toEqual([]);
+  await ui.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(byTab).toEqual(before);
 });

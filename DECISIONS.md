@@ -11,12 +11,13 @@ Considered: Chromium only. Simpler, but the differences would then spread throug
 
 ## D2. No runtime dependencies, no UI framework (2026-12-28)
 
-The popup has three panels and the settings page six sections. A DOM helper of about 200 lines covers that. Everything in the
-package can be read by a store reviewer, there is nothing to update for security, and the popup opens immediately.
+The popup has three panels and the settings page six sections. A DOM helper of about 200 lines covers that. Everything
+in the package can be read by a store reviewer, there is nothing to update for security, and the popup opens
+immediately.
 
 Considered: Preact or Svelte (pleasant, but a dependency and a build layer for little gain at this size); the WXT
-framework (does what `scripts/build.mjs` does in about 90 lines, and hides it); `webextension-polyfill` (not needed: both
-browsers now return promises from `chrome.*` in Manifest V3).
+framework (does what `scripts/build.mjs` does in about 90 lines, and hides it); `webextension-polyfill` (not needed:
+both browsers now return promises from `chrome.*` in Manifest V3).
 
 ## D3. One alarm for the earliest timer (2026-12-28)
 
@@ -32,19 +33,20 @@ When a safeguard applies, the refresh stays due and happens when the reason ends
 that a 30-minute timer that finds you on the tab for one second leaves it stale for another 30 minutes. The popup and
 the badge colour show that a timer is waiting, and why.
 
-Considered: skipping, as Tab Reloader does; a maximum wait after which it refreshes anyway (in the backlog, as an option).
+Considered: skipping, as Tab Reloader does; a maximum wait after which it refreshes anyway (in the backlog, as an
+option).
 
 ## D5. "Viewing" means the front tab of the focused window (2026-12-28)
 
-A dashboard on a second screen keeps refreshing, because its window doesn't have the focus. A single tab can opt out with
-"Also refresh while I'm viewing it".
+A dashboard on a second screen keeps refreshing, because its window doesn't have the focus. A single tab can opt out
+with "Also refresh while I'm viewing it".
 
 Considered: every window's front tab (would stop wall dashboards, a main use for timers).
 
 ## D6. Sound must have stopped for two minutes (2026-12-28)
 
-Browsers report a tab as silent after about two seconds. In a call, everyone being quiet for a moment would look like the
-end of it, and a refresh would hang up.
+Browsers report a tab as silent after about two seconds. In a call, everyone being quiet for a moment would look like
+the end of it, and a refresh would hang up.
 
 Considered: asking pages whether they use the microphone (needs access to every website).
 
@@ -84,17 +86,20 @@ Consequence: a set holds titles and addresses, not scroll positions, tab groups 
 A shortcut or menu click has no visible page, and Chromium's service worker has no clipboard. An offscreen document can
 copy, but without the permission the copy silently does nothing (a browser test caught this).
 
-Considered: running a script in the current page (fails on browser pages and in stores, and needs the page to have focus).
+Considered: running a script in the current page (fails on browser pages and in stores, and needs the page to have
+focus).
 
 ## D12. Website access is optional, and only for the typing safeguard (2026-12-28)
 
 Noticing unsent text requires a script in the page. Everything else works without it, so it is off until the user turns
-it on and grants access. The script goes only into tabs with a timer or about to be closed (D24), answers yes or no, and never passes on the text.
+it on and grants access. The script goes only into tabs with a timer or about to be closed (D24), answers yes or no, and
+never passes on the text.
 
-It compares each field with its content before the user typed. Comparing with the page's `defaultValue` seems simpler, but
-React and similar libraries keep that in step with what is typed, so changes would go unnoticed.
+It compares each field with its content before the user typed. Comparing with the page's `defaultValue` seems simpler,
+but React and similar libraries keep that in step with what is typed, so changes would go unnoticed.
 
-If the browser has frozen the tab and it doesn't answer within 1.5 seconds, the last reported state is used.
+If the browser has frozen the tab and it doesn't answer, the last reported state is used. Adding the script and asking
+it each wait at most 1.5 seconds.
 
 ## D13. "All tabs" doesn't wake unloaded tabs (2026-12-28)
 
@@ -120,8 +125,9 @@ resetting on load would keep pushing the refresh away and make the countdown unp
 
 ## D17. Undo instead of confirmation (2026-12-28)
 
-Saving, closing duplicates and closing saved tabs happen at once and can be undone for as long as the record lasts. The
-popup offers it for a minute. Only opening more than 20 tabs asks first, because that can't be undone cheaply.
+Saving, closing duplicates and closing saved tabs happen at once and can be undone from the popup: for 10 seconds after
+the action, and again if the popup is opened within a minute of it. Two actions ask for a second click, because they
+have no undo: opening more than 20 tabs, and resetting the settings.
 
 ## D18. Pinned, playing and visible tabs are never closed as duplicates (2026-12-28)
 
@@ -147,16 +153,16 @@ Considered: refreshing at once (the first draft); a setting (one more thing to u
 
 ## D22. "Away from the computer" is a separate choice, off by default (2026-12-28)
 
-A locked screen holds refreshes by default. Ten minutes without keyboard or mouse can also mean that somebody is watching
-a wall display, so it doesn't. Firefox reports only "idle", never "locked", so the locked option isn't shown there: a
-switch that does nothing is worse than none.
+A locked screen holds refreshes by default. Ten minutes without keyboard or mouse can also mean that somebody is
+watching a wall display, so it doesn't. Firefox reports only "idle", never "locked", so the locked option isn't shown
+there: a switch that does nothing is worse than none.
 
 Considered: treating idle as locked in Firefox (would stop dashboards without explanation).
 
 ## D23. Silent video counts as playing, if we may look (2026-12-28)
 
-The browser tells extensions about sound but not about video. With page access the page can be asked. Muted looping video
-is ignored, because it is almost always decoration and would hold the refresh forever.
+The browser tells extensions about sound but not about video. With page access the page can be asked. Muted looping
+video is ignored, because it is almost always decoration and would hold the refresh forever.
 
 ## D24. Closing spares tabs that are busy (2026-12-28)
 
@@ -174,9 +180,9 @@ Considered: asking at installation (a request for all websites with no context i
 
 ## D26. Shop and network rules apply only to their public sites (2026-12-28)
 
-`ref` and `tag` are trackers on `www.amazon.com` and real parameters on `console.aws.amazon.com`. Rules with such generic
-names now list the subdomains they apply to. Missing a tracker is harmless; breaking a link, or closing a tab as a false
-duplicate, is not.
+`ref` and `tag` are trackers on `www.amazon.com` and real parameters on `console.aws.amazon.com`. Rules with such
+generic names now list the subdomains they apply to. Missing a tracker is harmless; breaking a link, or closing a tab as
+a false duplicate, is not.
 
 ## D27. A release runs every test first (2026-12-28)
 

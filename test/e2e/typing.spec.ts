@@ -1,5 +1,5 @@
 import type { Page, Worker } from '@playwright/test';
-import { api, expect, makeDue, open, setSettings, state, test } from './fixtures.ts';
+import { api, expect, graceOver, makeDue, open, setSettings, state, test } from './fixtures.ts';
 
 test.use({ pageAccess: true });
 
@@ -39,7 +39,7 @@ for (const field of ['#name', '#note', '#rich']) {
     await tab.locator(field).press('ControlOrMeta+a');
     await tab.locator(field).press('Delete');
     await ui.bringToFront();
-    await makeDue(worker);
+    await graceOver(worker);
     await expect.poll(() => site.hits('/a')).toBe(2);
   });
 }
@@ -141,4 +141,19 @@ test('closing saved tabs spares the one with a draft', async ({ context, worker,
   await ui.getByRole('button', { name: /^Save 2 tabs/ }).click();
   await expect(ui.getByText('Closed 1 tab. 1 tab stayed open')).toBeVisible();
   expect(await draft.locator('#note').inputValue()).toBe('half a letter');
+});
+
+test('a tab whose rule was stopped is not watched', async ({ context, worker, site, popup }) => {
+  await setSettings(worker, (s) => {
+    s.guards.typing = true;
+    s.rules.push({ id: 'r', pattern: '127.0.0.1/a', action: 'refresh', intervalSec: 60, enabled: true });
+  });
+  const tab = await open(context, site.url('/a'));
+  const ui = await popup(tab);
+  await ui.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(ui.getByRole('button', { name: 'Start again' })).toBeVisible();
+  await tab.goto(site.url('/a/2'));
+  await expect.poll(async () => (await state(worker)).timers[0]?.url).toBe(site.url('/a/2'));
+  await tab.waitForTimeout(500);
+  expect(await isWatched(worker, site.url('/a/2'))).toBe(false);
 });

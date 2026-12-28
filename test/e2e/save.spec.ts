@@ -138,3 +138,14 @@ test('says what it closed when everything was saved already', async ({ context, 
   await api(ui, 'undo');
   await expect.poll(() => context.pages().filter((p) => p.url() === site.url('/a')).length).toBe(1);
 });
+
+test('after undoing a save, the same tabs can be saved again', async ({ context, worker, site, popup }) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await ui.getByRole('tab', { name: 'Save' }).click();
+  await ui.getByRole('button', { name: /^Save 1 tab/ }).click();
+  await expect(ui.getByRole('button', { name: 'Nothing to save' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Undo' }).click();
+  await expect(ui.getByText('Sets you save appear here')).toBeVisible();
+  await ui.getByRole('button', { name: /^Save 1 tab/ }).click();
+  await expect.poll(async () => (await folder(worker)).map((f) => f.urls)).toEqual([[site.url('/a')]]);
+});

@@ -1,4 +1,4 @@
-import type { Settings } from '../core/types.ts';
+import type { Settings, Timer } from '../core/types.ts';
 
 /** `null` means every window. */
 export type Scope = number | null;
@@ -42,6 +42,8 @@ export interface Api {
   setPaused(arg: { paused: boolean }): void;
   neverRefresh(arg: { pattern: string }): void;
   removeRule(arg: { id: string }): void;
+  /** Puts back timers that a rule ended, exactly as they were. */
+  restoreTimers(arg: { timers: Timer[] }): void;
   patchSettings(arg: { patch: SettingsPatch }): void;
   importSettings(arg: { text: string }): { ok: boolean };
   resetSettings(arg: Record<string, never>): void;

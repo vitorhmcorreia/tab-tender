@@ -2,17 +2,20 @@
 
 Last updated: December 28, 2026
 
-Tab Tender works entirely inside your browser. It does not collect, send, share or sell any data, and it makes no network
-requests of its own. It has no account, analytics or advertising. Reloading or opening a tab makes the browser contact
-that website, exactly as if you had done it.
+Tab Tender works entirely inside your browser. It does not collect, send, share or sell any data, and it makes no
+network requests of its own. It has no account, analytics or advertising. Reloading or opening a tab makes the browser
+contact that website, exactly as if you had done it.
 
 **What is stored on your device**
 
-- Your settings and rules.
-- The addresses of tabs that have a timer, so that timers survive a restart. They are removed when the timer ends, or
-  after seven days if the tab doesn't come back (or the next time the browser runs after that).
-- Until the browser closes: which tab you are viewing and when you left others in the last ten minutes, by number and not
-  by address; which tabs played sound or hold unsent text; and what is needed to undo your last save or close, including the addresses of the closed tabs.
+- Your settings and rules, the interval you last used, the panel you last opened, and whether you answered "Not now" to
+  the offer to hold refreshes for unsent text.
+- The addresses of tabs that have a timer, so that timers survive a restart. If you stop a timer that comes from a rule,
+  the address stays until the tab closes or goes elsewhere. Otherwise it is removed when the timer ends, or after seven
+  days if the tab doesn't come back (or the next time the browser runs after that).
+- Until the browser closes: which tab you are viewing and when you left others in the last ten minutes, by number and
+  not by address; which tabs played sound or hold unsent text; and what is needed to undo your last save or close,
+  including the addresses of the closed tabs.
 - Saved sets are ordinary bookmarks. If you sync bookmarks with your browser account, they sync too.
 
 **Optional access to websites**

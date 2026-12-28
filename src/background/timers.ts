@@ -129,6 +129,23 @@ export async function setPaused(paused: boolean): Promise<void> {
   await changed();
 }
 
+/** Undoes the loss of timers. A timer the user has set since then is left alone. */
+export async function restoreTimers(lost: readonly Timer[]): Promise<void> {
+  const [settings, open] = await Promise.all([readSettings(), queryAllTabs()]);
+  const tabs = new Map(open.map((t) => [t.id, t]));
+  await updateState((s) => {
+    const now = new Map(s.timers.map((t) => [t.tabId, t]));
+    for (const timer of lost) {
+      const tab = tabs.get(timer.tabId);
+      if (!tab || (now.get(tab.id)?.origin ?? 'rule') !== 'rule') continue;
+      const back = resolveTimer(tab, timer, settings, clock(s, Date.now()));
+      if (back) now.set(tab.id, back);
+    }
+    return { ...s, timers: [...now.values()] };
+  });
+  await changed();
+}
+
 /** Takes back a "Stop" on a tab that a rule covers. */
 export async function resumeRule(tabId: number): Promise<void> {
   await updateState((s) => ({ ...s, timers: s.timers.filter((t) => t.tabId !== tabId || !t.stopped) }));

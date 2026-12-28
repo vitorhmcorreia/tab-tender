@@ -189,6 +189,12 @@ function preview(
   );
 }
 
+/** Bookmarks changed behind the panel's back: read them again when it is next drawn. */
+export function forgetSets(): void {
+  ui.sets = null;
+  ui.present = null;
+}
+
 /** What the folder already holds, so the preview says what will really be saved. */
 function presentIn(view: View, title: string): string[] {
   const set = ui.sets?.find((x) => x.title === title);

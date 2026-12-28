@@ -37,5 +37,7 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Sync settings and rules between browsers with `storage.sync`.
 - Update the tracker list separately from the extension. This would be its first network request, so it must be optional.
 - Upload new versions to the stores from the release workflow.
+- `web-ext`, used only to check the Firefox package, depends on libraries with open security advisories (`npm audit`). None
+  is in the extension. Update it when a fixed version is out.
 - A Firefox test for the typing safeguard, for a browser restart and for spared tabs.
 - Fill in the store permission forms and test the upgrade from an installed older version.
