@@ -1,0 +1,88 @@
+import type { Settings } from '../core/types.ts';
+
+/** `null` means every window. */
+export type Scope = number | null;
+
+export interface SaveRequest {
+  scope: Scope;
+  name: string;
+  unticked: number[];
+}
+
+export interface SavedSet {
+  id: string;
+  title: string;
+  count: number;
+  dateAdded: number;
+}
+
+export type SettingsPatch = {
+  [K in keyof Omit<Settings, 'version'>]?: Settings[K] extends unknown[] ? Settings[K] : Partial<Settings[K]>;
+};
+
+/** Every request a page can make of the background. */
+export interface Api {
+  setTimer(arg: { tabId: number; intervalSec: number }): void;
+  stopTimer(arg: { tabId: number }): void;
+  setEvenWhenViewing(arg: { tabId: number; value: boolean }): void;
+  refreshNow(arg: { tabId: number }): void;
+  setAll(arg: { scope: Scope; intervalSec: number }): { count: number };
+  stopAll(arg: { scope: Scope }): { count: number };
+  setPaused(arg: { paused: boolean }): void;
+  neverRefresh(arg: { pattern: string }): void;
+  removeRule(arg: { id: string }): void;
+  patchSettings(arg: { patch: SettingsPatch }): void;
+  importSettings(arg: { text: string }): { ok: boolean };
+  resetSettings(arg: Record<string, never>): void;
+  save(arg: SaveRequest): { saved: number; closed: number; folder: string };
+  listSets(arg: Record<string, never>): SavedSet[];
+  openSet(arg: { id: string; newWindow: boolean; windowId: number }): { opened: number; failed: number };
+  closeTabs(arg: { tabIds: number[] }): { closed: number };
+  undo(arg: Record<string, never>): { restored: number };
+}
+
+export type ApiHandlers = {
+  [K in keyof Api]: (arg: Parameters<Api[K]>[0]) => Promise<ReturnType<Api[K]>>;
+};
+
+export interface Request {
+  kind: 'api';
+  method: keyof Api;
+  arg: unknown;
+}
+
+export interface TypingReport {
+  kind: 'typing';
+  dirty: boolean;
+}
+
+type Reply = { ok: true; value: unknown } | { ok: false; error: string };
+
+export async function call<K extends keyof Api>(
+  method: K,
+  arg: Parameters<Api[K]>[0],
+): Promise<ReturnType<Api[K]>> {
+  const request: Request = { kind: 'api', method, arg };
+  const reply = await chrome.runtime.sendMessage<Request, Reply | undefined>(request);
+  if (!reply) throw new Error('No reply from the background');
+  if (!reply.ok) throw new Error(reply.error);
+  return reply.value as ReturnType<Api[K]>;
+}
+
+/** Answers page requests; anything from a web page or another extension is ignored. */
+export function serve(handlers: ApiHandlers): void {
+  chrome.runtime.onMessage.addListener((message: Request, sender, respond) => {
+    if (message?.kind !== 'api' || sender.id !== chrome.runtime.id) return;
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+    if (!Object.hasOwn(handlers, message.method)) return;
+    const handler = handlers[message.method] as (arg: unknown) => Promise<unknown>;
+    handler(message.arg).then(
+      (value) => respond({ ok: true, value } satisfies Reply),
+      (error: unknown) => {
+        console.error(`[tab-tender] ${message.method}`, error);
+        respond({ ok: false, error: error instanceof Error ? error.message : String(error) } satisfies Reply);
+      },
+    );
+    return true;
+  });
+}

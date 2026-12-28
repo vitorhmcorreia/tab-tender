@@ -1,0 +1,608 @@
+{
+  "app_name": {
+    "message": "Tab Tender"
+  },
+  "app_description": {
+    "message": "Refresh tabs on a timer, save them as favorites with clean links, and close duplicates. No tracking, no account."
+  },
+  "vocab_one_default": {
+    "message": "bookmark"
+  },
+  "vocab_many_default": {
+    "message": "bookmarks"
+  },
+  "vocab_title_default": {
+    "message": "Bookmarks"
+  },
+  "vocab_one_edge": {
+    "message": "favorite"
+  },
+  "vocab_many_edge": {
+    "message": "favorites"
+  },
+  "vocab_title_edge": {
+    "message": "Favorites"
+  },
+  "command_toggle": {
+    "message": "Start or stop refreshing this tab"
+  },
+  "command_save": {
+    "message": "Save this window's tabs"
+  },
+  "command_copy": {
+    "message": "Copy this page's clean link"
+  },
+  "command_open": {
+    "message": "Open Tab Tender"
+  },
+  "menu_every": {
+    "message": "Refresh this tab every"
+  },
+  "menu_stop": {
+    "message": "Stop refreshing this tab"
+  },
+  "menu_never": {
+    "message": "Never refresh this site"
+  },
+  "menu_save": {
+    "message": "Save this window's tabs to {bookmarks}"
+  },
+  "menu_copy_page": {
+    "message": "Copy clean link to this page"
+  },
+  "menu_copy_link": {
+    "message": "Copy clean link"
+  },
+  "badge_running": {
+    "message": "Tab Tender: refreshes every $1"
+  },
+  "badge_paused": {
+    "message": "Tab Tender: paused (every $1)"
+  },
+  "tab_refresh": {
+    "message": "Refresh"
+  },
+  "tab_save": {
+    "message": "Save"
+  },
+  "tab_tidy": {
+    "message": "Tidy"
+  },
+  "pause_all": {
+    "message": "Pause all timers"
+  },
+  "resume_all": {
+    "message": "Resume all timers"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "paused_banner": {
+    "message": "All timers are paused."
+  },
+  "resume": {
+    "message": "Resume"
+  },
+  "state_off": {
+    "message": "Not refreshing"
+  },
+  "state_running": {
+    "message": "Every $1"
+  },
+  "state_running_rule": {
+    "message": "Every $1, set by the rule $2"
+  },
+  "state_paused": {
+    "message": "Paused, every $1"
+  },
+  "state_internal": {
+    "message": "This is a browser page, so it can't be refreshed on a timer."
+  },
+  "state_never": {
+    "message": "Never refreshed, because of the rule $1"
+  },
+  "allow_again": {
+    "message": "Remove that rule"
+  },
+  "refresh_now": {
+    "message": "Refresh now"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "hold_offline": {
+    "message": "Waiting: no connection"
+  },
+  "hold_locked": {
+    "message": "Waiting: screen is locked"
+  },
+  "hold_excluded": {
+    "message": "Waiting: this page is set to never refresh"
+  },
+  "hold_internal": {
+    "message": "Waiting: browser page"
+  },
+  "hold_unloaded": {
+    "message": "Asleep: loads fresh when you open it"
+  },
+  "hold_viewing": {
+    "message": "Waiting: you're viewing this tab"
+  },
+  "hold_audio": {
+    "message": "Waiting: it's playing sound, or just was"
+  },
+  "hold_typing": {
+    "message": "Waiting: it has text you haven't sent"
+  },
+  "due": {
+    "message": "Due"
+  },
+  "apply_to": {
+    "message": "Apply to"
+  },
+  "scope_tab": {
+    "message": "This tab"
+  },
+  "scope_window": {
+    "message": "This window"
+  },
+  "scope_all": {
+    "message": "All windows"
+  },
+  "every": {
+    "message": "every"
+  },
+  "custom_label": {
+    "message": "Other interval"
+  },
+  "custom_placeholder": {
+    "message": "e.g. 45s, 1h 30m"
+  },
+  "set": {
+    "message": "Set"
+  },
+  "err_format": {
+    "message": "Try 7, 45s, 1h 30m or 1:30."
+  },
+  "err_short": {
+    "message": "The shortest interval is 30 seconds."
+  },
+  "err_long": {
+    "message": "The longest interval is 7 days."
+  },
+  "err_empty": {
+    "message": "Type an interval first."
+  },
+  "skip_pinned": {
+    "message": "Skip pinned tabs"
+  },
+  "even_viewing": {
+    "message": "Also refresh while I'm viewing it"
+  },
+  "never_label": {
+    "message": "Never refresh"
+  },
+  "never_page": {
+    "message": "this page"
+  },
+  "will_apply_one": {
+    "message": "Applies to $1 tab"
+  },
+  "will_apply_other": {
+    "message": "Applies to $1 tabs"
+  },
+  "skips": {
+    "message": "skips $1"
+  },
+  "n_pinned": {
+    "message": "$1 pinned"
+  },
+  "n_excluded": {
+    "message": "$1 excluded"
+  },
+  "n_internal_one": {
+    "message": "$1 browser page"
+  },
+  "n_internal_other": {
+    "message": "$1 browser pages"
+  },
+  "stop_all": {
+    "message": "Stop all"
+  },
+  "running": {
+    "message": "Running"
+  },
+  "running_none": {
+    "message": "No timers yet. Pick an interval above to start one."
+  },
+  "stop_named": {
+    "message": "Stop refreshing $1"
+  },
+  "go_to": {
+    "message": "Go to $1"
+  },
+  "toast_started_one": {
+    "message": "Refreshing $1 tab every $2"
+  },
+  "toast_started_other": {
+    "message": "Refreshing $1 tabs every $2"
+  },
+  "toast_none": {
+    "message": "No tab here can be refreshed."
+  },
+  "toast_stopped_one": {
+    "message": "Stopped $1 timer"
+  },
+  "toast_stopped_other": {
+    "message": "Stopped $1 timers"
+  },
+  "toast_never": {
+    "message": "$1 will never be refreshed."
+  },
+  "toast_failed": {
+    "message": "That didn't work: $1"
+  },
+  "save_name": {
+    "message": "Folder name"
+  },
+  "save_in": {
+    "message": "Saved inside"
+  },
+  "change": {
+    "message": "Change"
+  },
+  "default_folder": {
+    "message": "Tab Tender (new folder)"
+  },
+  "save_from": {
+    "message": "Tabs from"
+  },
+  "clean_links": {
+    "message": "Remove tracking from links"
+  },
+  "close_after": {
+    "message": "Close tabs once saved"
+  },
+  "save_button_one": {
+    "message": "Save $1 tab to {bookmarks}"
+  },
+  "save_button_other": {
+    "message": "Save $1 tabs to {bookmarks}"
+  },
+  "save_nothing": {
+    "message": "Nothing to save"
+  },
+  "preview": {
+    "message": "Tabs to save"
+  },
+  "include": {
+    "message": "Save $1"
+  },
+  "skip_reason_pinned": {
+    "message": "pinned"
+  },
+  "skip_reason_internal": {
+    "message": "browser page"
+  },
+  "skip_reason_duplicate": {
+    "message": "duplicate"
+  },
+  "skip_reason_unticked": {
+    "message": "left out"
+  },
+  "trackers_one": {
+    "message": "Removes $1 tracker"
+  },
+  "trackers_other": {
+    "message": "Removes $1 trackers"
+  },
+  "toast_saved_one": {
+    "message": "Saved $1 tab to “$2”"
+  },
+  "toast_saved_other": {
+    "message": "Saved $1 tabs to “$2”"
+  },
+  "undo": {
+    "message": "Undo"
+  },
+  "toast_undone": {
+    "message": "Undone"
+  },
+  "sets": {
+    "message": "Saved sets"
+  },
+  "sets_none": {
+    "message": "Sets you save appear here, ready to open again."
+  },
+  "n_tabs_one": {
+    "message": "$1 tab"
+  },
+  "n_tabs_other": {
+    "message": "$1 tabs"
+  },
+  "open_new": {
+    "message": "Open in a new window"
+  },
+  "open_here": {
+    "message": "Open in this window"
+  },
+  "open_confirm": {
+    "message": "Open $1 tabs?"
+  },
+  "opening": {
+    "message": "Opening…"
+  },
+  "toast_opened_one": {
+    "message": "Opened $1 tab"
+  },
+  "toast_opened_other": {
+    "message": "Opened $1 tabs"
+  },
+  "toast_opened_partly": {
+    "message": "Opened $1 tabs. $2 could not be opened."
+  },
+  "dups": {
+    "message": "Duplicate tabs"
+  },
+  "dups_none": {
+    "message": "No page is open twice."
+  },
+  "dups_note": {
+    "message": "Pinned, playing and visible tabs always stay open."
+  },
+  "dups_close_one": {
+    "message": "Close $1 duplicate"
+  },
+  "dups_close_other": {
+    "message": "Close $1 duplicates"
+  },
+  "dups_copies_one": {
+    "message": "$1 extra copy"
+  },
+  "dups_copies_other": {
+    "message": "$1 extra copies"
+  },
+  "toast_closed_one": {
+    "message": "Closed $1 tab"
+  },
+  "toast_closed_other": {
+    "message": "Closed $1 tabs"
+  },
+  "copy_title": {
+    "message": "Copy clean links"
+  },
+  "copy_format": {
+    "message": "Format"
+  },
+  "format_text": {
+    "message": "Plain links"
+  },
+  "format_markdown": {
+    "message": "Markdown"
+  },
+  "copy_button_one": {
+    "message": "Copy $1 link"
+  },
+  "copy_button_other": {
+    "message": "Copy $1 links"
+  },
+  "toast_copied_one": {
+    "message": "Copied $1 link"
+  },
+  "toast_copied_other": {
+    "message": "Copied $1 links"
+  },
+  "opt_title": {
+    "message": "Tab Tender settings"
+  },
+  "opt_refresh": {
+    "message": "Refreshing"
+  },
+  "opt_rules": {
+    "message": "Rules"
+  },
+  "opt_save": {
+    "message": "Saving tabs"
+  },
+  "opt_clean": {
+    "message": "Link cleaning"
+  },
+  "opt_keys": {
+    "message": "Shortcuts"
+  },
+  "opt_backup": {
+    "message": "Backup"
+  },
+  "opt_saved": {
+    "message": "Saved"
+  },
+  "opt_presets": {
+    "message": "Quick intervals"
+  },
+  "opt_presets_help": {
+    "message": "Up to six, shown as buttons in the popup and in the right-click menu. Separate them with commas."
+  },
+  "opt_skip_pinned_help": {
+    "message": "For “all tabs” timers and rules. A timer you set on one pinned tab still runs."
+  },
+  "opt_bypass": {
+    "message": "Ignore the cache"
+  },
+  "opt_bypass_help": {
+    "message": "Downloads everything again on each refresh. Slower; only needed for sites that show old content."
+  },
+  "opt_guards": {
+    "message": "Hold a refresh while…"
+  },
+  "opt_guards_help": {
+    "message": "The refresh happens as soon as the reason goes away. It isn't skipped."
+  },
+  "guard_viewing": {
+    "message": "I'm looking at the tab"
+  },
+  "guard_viewing_help": {
+    "message": "The visible tab in the window you're using. You can turn this off for one tab in the popup."
+  },
+  "guard_audio": {
+    "message": "It's playing sound"
+  },
+  "guard_audio_help": {
+    "message": "And for two minutes after, so a quiet moment in a call doesn't end it."
+  },
+  "guard_typing": {
+    "message": "It has text I haven't sent"
+  },
+  "guard_typing_help": {
+    "message": "Needs permission to read web pages. Only tabs with a timer are checked, and what you type is never stored or sent."
+  },
+  "guard_locked": {
+    "message": "The screen is locked"
+  },
+  "guard_offline": {
+    "message": "There's no connection"
+  },
+  "guard_offline_help": {
+    "message": "So tabs don't turn into error pages."
+  },
+  "guard_denied": {
+    "message": "The browser didn't give permission, so this stays off."
+  },
+  "rules_help": {
+    "message": "Rules apply to any tab with a matching address, now and later. “Never” always wins. Otherwise the first match from the top is used."
+  },
+  "rules_examples": {
+    "message": "example.com covers the whole site. example.com/docs covers that page and everything under it. Use * for “anything”."
+  },
+  "rule_address": {
+    "message": "Address"
+  },
+  "rule_action": {
+    "message": "What to do"
+  },
+  "rule_interval": {
+    "message": "Interval"
+  },
+  "rule_refresh": {
+    "message": "Refresh every"
+  },
+  "rule_never": {
+    "message": "Never refresh"
+  },
+  "rule_add": {
+    "message": "Add rule"
+  },
+  "rule_enabled": {
+    "message": "Use the rule for $1"
+  },
+  "rule_up": {
+    "message": "Move $1 up"
+  },
+  "rule_down": {
+    "message": "Move $1 down"
+  },
+  "rule_delete": {
+    "message": "Delete the rule for $1"
+  },
+  "rule_bad": {
+    "message": "That isn't an address. Try example.com or example.com/page."
+  },
+  "rule_matches_one": {
+    "message": "$1 open tab"
+  },
+  "rule_matches_other": {
+    "message": "$1 open tabs"
+  },
+  "rules_none": {
+    "message": "No rules yet."
+  },
+  "opt_folder": {
+    "message": "Keep saved sets in"
+  },
+  "opt_folder_default": {
+    "message": "Tab Tender, created on first save"
+  },
+  "opt_save_pinned_help": {
+    "message": "Pinned tabs come back by themselves, so they are usually left out of saved sets."
+  },
+  "opt_close_help": {
+    "message": "Pinned tabs always stay open. You can undo it from the popup."
+  },
+  "opt_extra": {
+    "message": "Also remove these parameters"
+  },
+  "opt_extra_help": {
+    "message": "One per line. End with * to match a beginning, such as ref_*."
+  },
+  "opt_leave": {
+    "message": "Never clean these sites"
+  },
+  "opt_leave_help": {
+    "message": "One address per line, written like in rules."
+  },
+  "opt_try": {
+    "message": "Try a link"
+  },
+  "opt_try_placeholder": {
+    "message": "Paste a link to see what would be removed"
+  },
+  "opt_try_clean": {
+    "message": "Nothing to remove."
+  },
+  "opt_try_removed": {
+    "message": "Removed: $1"
+  },
+  "opt_try_bad": {
+    "message": "That isn't a web link."
+  },
+  "opt_clean_help": {
+    "message": "Removes parameters that only track you, such as utm_source and fbclid, and keeps the ones a page needs. It applies when you save or copy links. The pages you visit are never changed."
+  },
+  "keys_none": {
+    "message": "Not set"
+  },
+  "keys_change": {
+    "message": "Change shortcuts"
+  },
+  "keys_help_firefox": {
+    "message": "To change them, open Add-ons and themes, then the gear menu, then Manage Extension Shortcuts."
+  },
+  "backup_help": {
+    "message": "The file holds your settings and rules. It has no {bookmarks} and no list of open tabs."
+  },
+  "export": {
+    "message": "Export settings"
+  },
+  "import": {
+    "message": "Import settings"
+  },
+  "reset": {
+    "message": "Reset everything"
+  },
+  "reset_confirm": {
+    "message": "Really reset?"
+  },
+  "import_ok": {
+    "message": "Settings imported"
+  },
+  "import_bad": {
+    "message": "That file isn't a Tab Tender backup."
+  },
+  "reset_ok": {
+    "message": "Settings reset"
+  },
+  "about": {
+    "message": "Version $1. Free and open source."
+  },
+  "source_code": {
+    "message": "Source code"
+  },
+  "ignored_lines": {
+    "message": "Ignored: $1"
+  },
+  "toast_saved_short_one": {
+    "message": "Saved $1 tab"
+  },
+  "toast_saved_short_other": {
+    "message": "Saved $1 tabs"
+  }
+}

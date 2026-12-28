@@ -1,0 +1,41 @@
+{
+  "name": "tab-tender",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Refresh tabs on a timer, save them to favorites with clean links, and tidy up duplicates.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "package": "node scripts/build.mjs --zip",
+    "check": "npm run format:check && npm run typecheck && npm run lint && npm test",
+    "icons": "node scripts/icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox --self-hosted=false",
+    "test": "vitest run",
+    "test:chromium": "playwright test",
+    "test:firefox": "node test/e2e/firefox.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "selenium-webdriver": "^4.55.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
+    "web-ext": "^10.10.0"
+  }
+}

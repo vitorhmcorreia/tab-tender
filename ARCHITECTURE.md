@@ -1,0 +1,141 @@
+# Architecture
+
+Tab Tender is a Manifest V3 extension in TypeScript with no runtime dependencies. One source tree builds two packages,
+for Chromium and for Firefox. The reasons behind the choices below are in [DECISIONS.md](DECISIONS.md).
+
+## Overview
+
+```
+ popup / settings page                background (event-driven)                browser
+┌──────────────────────┐  messages  ┌───────────────────────────┐          ┌───────────┐
+│ reads storage and    │ ─────────► │ actions: timers.ts,       │ ───────► │ tabs      │
+│ tabs directly        │            │ bookmarks.ts, tabs.ts     │          │ bookmarks │
+│ never writes         │ ◄───────── │                           │          │ alarms    │
+└──────────┬───────────┘   reply    │ engine.ts: what is due?   │ ◄─────── │ events    │
+           │                        └───────┬───────────▲───────┘          └───────────┘
+           │ storage.onChanged              │ writes    │ reads
+           └───────────────────────── storage.local / storage.session
+                       both sides use core/: pure functions, no browser API
+```
+
+| Folder | Contents |
+| --- | --- |
+| `src/core/` | All rules and decisions as pure functions: intervals, URL patterns, link cleaning, scheduling, save planning, duplicates, settings validation. No browser API, so all of it is unit-tested directly. |
+| `src/background/` | Browser events, the refresh engine, bookmarks, menus, badge, clipboard. |
+| `src/shared/` | Typed messages between pages and background, storage readers, translations. |
+| `src/popup/`, `src/options/`, `src/ui/` | The two pages, and the small DOM toolkit and theme they share. |
+| `src/content/typing-guard.ts` | Injected only into tabs with a timer, and only when the typing safeguard is on. |
+| `src/offscreen/` | A hidden page Chromium needs for copying (DECISIONS D11). |
+| `static/` | HTML, icons and texts, copied as they are. |
+| `src/manifest.json`, `scripts/build.mjs` | The common manifest, and the build that adds each browser's differences. |
+
+## Rules that hold everywhere
+
+1. **The background can stop at any moment.** The browser ends it after about 30 seconds without events. Nothing
+   important lives in memory: state is read from storage every time, and all listeners are registered before the first
+   `await` in `background/index.ts`.
+2. **One writer.** Only the background writes settings and timers, and `background/store.ts` runs the changes one at a
+   time. Pages ask through `call()` in `shared/messages.ts`.
+3. **Every read is validated.** Settings always pass through `normalizeSettings`, so old, imported or damaged data
+   becomes valid settings instead of an exception.
+4. **Page content is never markup.** `ui/dom.ts` builds elements and inserts text as text. There is no `innerHTML`.
+
+## Data
+
+`storage.local`, kept across restarts:
+
+| Key | Contents |
+| --- | --- |
+| `settings` | `Settings` in `core/types.ts` |
+| `state` | `TimerState`: `timers`, `orphans` (timers whose tab is gone), `pausedAt` |
+| `lastIntervalSec` | The interval the keyboard shortcut uses |
+
+`storage.session`, cleared when the browser closes:
+
+| Key | Contents |
+| --- | --- |
+| `startedAt` | Its absence means this is the first run since the browser started |
+| `audible`, `typing` | Per tab: when sound last started or stopped; whether there is unsent text |
+| `undo` | What the last save or close needs to be undone |
+
+## The refresh engine
+
+`background/engine.ts` decides *when*; `core/schedule.ts` decides *what*.
+
+**One alarm for all timers.** Each timer stores `dueAt`, an absolute time. `arm()` sets a single alarm for the earliest
+one. Chromium delays alarms that are less than 30 seconds away, so for those a `setTimeout` runs as well and the alarm
+is the fallback.
+
+**A pass.** `tick()` takes the due timers, oldest first, and for each one:
+
+1. checks for a reason to hold (below);
+2. if there is one, records it with a time to look again, and moves on;
+3. otherwise stores the next `dueAt`, *then* reloads the tab. If the browser stops the background in between, one
+   refresh is missed rather than repeated;
+4. waits half a second before the next reload, so many tabs don't load at the same moment.
+
+Calls to `tick()` during a pass cause one more pass, never two at once. Before writing, the engine checks that the user
+hasn't changed the timer in the meantime.
+
+**Holding.** A held refresh keeps its place and happens when the reason ends.
+
+| Reason | Ends when | Noticed by |
+| --- | --- | --- |
+| `viewing` | another tab or window gets the focus | tab and window events |
+| `audio` | two minutes without sound | check every 30 s |
+| `typing` | the text is sent, cleared or restored | message from the page, check every 30 s |
+| `locked`, `offline` | unlock, network back | events, check every 60 s or 30 s |
+| `unloaded`, `excluded`, `internal` | the tab shows a normal page again | tab events; the clock then starts over, because the page is fresh |
+
+**Which timer a tab has** is decided only by `resolveTimer()`, called whenever a tab or the settings change:
+
+1. a "never" rule beats everything;
+2. then a timer the user set, on this tab (`tab`) or on many (`all`);
+3. then the first matching refresh rule (`rule`).
+
+Skipping pinned tabs applies to `all` and `rule`. Stopping a rule's timer in one tab sets `stopped`, so the rule doesn't
+start it again until that tab closes.
+
+**After a restart** tab ids are different. `reconcile()` gives each timer to a tab with the same address, at most one
+timer per tab. Timers without a tab wait as orphans, and for ten minutes a tab that appears with the right address gets
+its timer back.
+
+## Saving, closing and undo
+
+`planSave()` works out what would be saved and why the rest is skipped. The popup's preview and the save itself both
+call it, so the preview can't be wrong about the outcome.
+
+Saves go into a folder inside the parent folder, which is remembered by id. If a folder with that name is already
+there, only pages it doesn't have are added. If creating a bookmark fails, those already created are removed.
+
+Each save or close stores one undo record. Undo removes only bookmarks this save created, removes the folder only if it
+is empty, and reopens closed tabs with their pin state, position and timer.
+
+## Link cleaning
+
+`cleanUrl()` removes known parameters from the text of the address and leaves every other byte alone. The list is in
+`core/trackers.ts`: general parameters, and per-site ones that are only safe to remove there. `pageKey()` builds on it
+to decide whether two tabs show the same page.
+
+## Differences between browsers
+
+| | Chromium | Firefox |
+| --- | --- | --- |
+| Background | service worker | event page |
+| Copying without a popup | hidden offscreen page | clipboard API |
+| Site icons | `_favicon/`, from the browser's cache | inline in the tab data |
+| Opening a large set | five at a time | tabs that load when first viewed |
+| Menu on the tab strip | not available | yes |
+
+`__FIREFOX__` is set at build time and the other browser's code is removed, so each package holds only what it can run.
+
+## Tests
+
+| Command | What it covers |
+| --- | --- |
+| `npm test` | `core/` and the texts |
+| `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers, every hold that can be produced, rules, saving, undo, shortcuts, menus, the background being stopped, a browser restart |
+| `npm run test:firefox` | The main paths in Firefox |
+
+To avoid waiting, the browser tests move a timer's `dueAt` into the past instead of changing the clock. The typing tests
+use a copy of the build with website access already granted, because a test can't click the browser's permission prompt.

@@ -1,0 +1,168 @@
+import { importSettings, normalizeSettings } from '../core/settings.ts';
+import type { Settings } from '../core/types.ts';
+import { serve, type SettingsPatch, type TypingReport } from '../shared/messages.ts';
+import { queryAllTabs, readSettings, readState, toTabInfo } from '../shared/storage.ts';
+import { copyLink, neverRefresh, saveWindow, toggleTimer } from './actions.ts';
+import { paintBadges } from './badge.ts';
+import { closeWithUndo, listSets, openSet, save, undo } from './bookmarks.ts';
+import { ALARM, arm, tick } from './engine.ts';
+import { buildMenus, onMenuClick } from './menus.ts';
+import { updateSettings, writeTabFact } from './store.ts';
+import {
+  forgetTab,
+  hasHeld,
+  refreshNow,
+  replaceTab,
+  restore,
+  setAll,
+  setEvenWhenViewing,
+  setPaused,
+  setTimer,
+  stopTimers,
+  syncAll,
+  syncTab,
+} from './timers.ts';
+import { PAGE_ACCESS, watchTyping } from './typing.ts';
+
+/*
+ * Entry point. The browser starts this script for an event and stops it when idle, so
+ * every listener must be registered right here, before anything is awaited.
+ */
+
+/** Runs once per browser session, before any event is handled. */
+const ready: Promise<void> = (async () => {
+  const { startedAt } = await chrome.storage.session.get('startedAt');
+  if (startedAt === undefined) {
+    await chrome.storage.session.set({ startedAt: Date.now() });
+    await restore();
+  }
+  await arm();
+})();
+
+/** Wraps a listener: waits for `ready`, and logs a failure instead of losing it. */
+const on =
+  <A extends unknown[]>(handler: (...args: A) => Promise<unknown>) =>
+  (...args: A): void => {
+    ready.then(() => handler(...args)).catch((error: unknown) => console.error('[tab-tender]', error));
+  };
+
+chrome.alarms.onAlarm.addListener(on(async (alarm) => (alarm.name === ALARM ? tick() : undefined)));
+chrome.runtime.onInstalled.addListener(on(buildMenus));
+chrome.runtime.onStartup.addListener(on(buildMenus));
+
+// Each of these can end a hold: the user left the tab, came back, or the network returned.
+const recheckHeld = on(async () => ((await hasHeld()) ? tick() : undefined));
+chrome.tabs.onActivated.addListener(recheckHeld);
+chrome.windows.onFocusChanged.addListener(recheckHeld);
+chrome.idle.onStateChanged.addListener(recheckHeld);
+globalThis.addEventListener('online', recheckHeld);
+
+chrome.tabs.onUpdated.addListener(
+  on(async (tabId: number, info: chrome.tabs.OnUpdatedInfo, raw: chrome.tabs.Tab) => {
+    if (info.audible !== undefined) await writeTabFact('audible', tabId, Date.now());
+    if (info.status === 'loading') await writeTabFact('typing', tabId, null);
+
+    const tab = toTabInfo(raw);
+    const relevant =
+      info.url !== undefined ||
+      info.pinned !== undefined ||
+      info.status !== undefined ||
+      info.discarded === false;
+    if (tab && relevant) {
+      await syncTab(tab);
+      const [settings, state] = await Promise.all([readSettings(), readState()]);
+      const timer = state.timers.find((t) => t.tabId === tabId);
+      if (timer && settings.guards.typing && info.status !== undefined) await watchTyping(tabId, false);
+      if (timer?.hold) await tick();
+    }
+  }),
+);
+chrome.tabs.onRemoved.addListener(
+  on(async (tabId: number, info: chrome.tabs.OnRemovedInfo) => {
+    await Promise.all([writeTabFact('audible', tabId, null), writeTabFact('typing', tabId, null)]);
+    await forgetTab(tabId, info.isWindowClosing);
+  }),
+);
+chrome.tabs.onReplaced.addListener(on(replaceTab));
+
+chrome.commands.onCommand.addListener(
+  on(async (command: string, tab?: chrome.tabs.Tab) => {
+    const target = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (!target) return;
+    if (command === 'toggle-timer') await toggleTimer(target);
+    else if (command === 'save-tabs') await saveWindow(target);
+    else if (command === 'copy-link') await copyLink(target, target.url);
+  }),
+);
+chrome.contextMenus.onClicked.addListener(on(onMenuClick));
+
+// If page access is taken away, the switch must not keep claiming protection.
+chrome.permissions.onRemoved.addListener(
+  on(async () => {
+    if (await chrome.permissions.contains(PAGE_ACCESS)) return;
+    await updateSettings((s) => ({ ...s, guards: { ...s.guards, typing: false } }));
+  }),
+);
+
+chrome.runtime.onMessage.addListener((message: TypingReport, sender) => {
+  if (message?.kind !== 'typing' || sender.id !== chrome.runtime.id || sender.tab?.id === undefined) return;
+  const tabId = sender.tab.id;
+  on(async () => {
+    // Frames report separately. One clean frame says nothing about the others, so only
+    // the main frame may clear the mark; navigation clears it too.
+    if (message.dirty || sender.frameId === 0) await writeTabFact('typing', tabId, message.dirty || null);
+    if (!message.dirty) recheckHeld();
+  })();
+});
+
+async function applySettings(change: (settings: Settings) => Settings): Promise<void> {
+  const { before, after } = await updateSettings(change);
+  await syncAll(after, before);
+  if (String(before.refresh.presetsSec) !== String(after.refresh.presetsSec)) await buildMenus();
+  if (after.guards.typing && !before.guards.typing) {
+    const { timers } = await readState();
+    const asleep = new Set((await queryAllTabs()).filter((t) => t.discarded).map((t) => t.id));
+    await Promise.all(timers.filter((t) => !asleep.has(t.tabId)).map((t) => watchTyping(t.tabId, true)));
+  }
+  if (await hasHeld()) await tick();
+}
+
+const merge = (settings: Settings, patch: SettingsPatch): Settings => ({
+  version: 1,
+  refresh: { ...settings.refresh, ...patch.refresh },
+  guards: { ...settings.guards, ...patch.guards },
+  rules: patch.rules ?? settings.rules,
+  save: { ...settings.save, ...patch.save },
+  cleaning: { ...settings.cleaning, ...patch.cleaning },
+});
+
+const after =
+  <A, R>(handler: (arg: A) => Promise<R>) =>
+  (arg: A): Promise<R> =>
+    ready.then(() => handler(arg));
+
+serve({
+  setTimer: after((a) => setTimer(a.tabId, a.intervalSec)),
+  stopTimer: after(async (a) => void (await stopTimers({ tabId: a.tabId }))),
+  setEvenWhenViewing: after((a) => setEvenWhenViewing(a.tabId, a.value)),
+  refreshNow: after((a) => refreshNow(a.tabId)),
+  setAll: after(async (a) => ({ count: await setAll(a.scope, a.intervalSec) })),
+  stopAll: after(async (a) => ({ count: await stopTimers({ windowId: a.scope }) })),
+  setPaused: after((a) => setPaused(a.paused)),
+  neverRefresh: after((a) => neverRefresh(a.pattern)),
+  removeRule: after((a) => applySettings((s) => ({ ...s, rules: s.rules.filter((r) => r.id !== a.id) }))),
+  patchSettings: after((a) => applySettings((s) => merge(s, a.patch))),
+  importSettings: after(async (a) => {
+    const imported = importSettings(a.text, await readSettings());
+    if (imported) await applySettings(() => imported);
+    return { ok: imported !== null };
+  }),
+  resetSettings: after(() => applySettings(() => normalizeSettings({}))),
+  save: after(save),
+  listSets: after(listSets),
+  openSet: after((a) => openSet(a.id, a)),
+  closeTabs: after(async (a) => ({ closed: await closeWithUndo(a.tabIds) })),
+  undo: after(async () => ({ restored: await undo() })),
+});
+
+void ready.then(() => paintBadges());

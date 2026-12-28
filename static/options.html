@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tab Tender</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="options-style.css" />
+  </head>
+  <body>
+    <nav>
+      <p class="brand">
+        <img src="icons/mark.svg" alt="" width="24" height="24" /><span data-t="app_name"></span>
+      </p>
+      <a href="#refreshing" data-t="opt_refresh"></a>
+      <a href="#rules" data-t="opt_rules"></a>
+      <a href="#saving" data-t="opt_save"></a>
+      <a href="#cleaning" data-t="opt_clean"></a>
+      <a href="#shortcuts" data-t="opt_keys"></a>
+      <a href="#backup" data-t="opt_backup"></a>
+    </nav>
+    <main>
+      <h1 class="sr" data-t="opt_title"></h1>
+      <section id="refreshing"></section>
+      <section id="rules"></section>
+      <section id="saving"></section>
+      <section id="cleaning"></section>
+      <section id="shortcuts"></section>
+      <section id="backup"></section>
+      <footer id="about"></footer>
+    </main>
+    <div id="toast" role="status"></div>
+    <script src="options.js"></script>
+  </body>
+</html>

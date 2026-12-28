@@ -1,0 +1,131 @@
+// Smoke test in a real Firefox: the extension installs, its background starts, a timer
+// refreshes a page, a save lands in the bookmarks, and a rule reacts to a visit.
+// Needs geckodriver on the PATH. FIREFOX_BIN picks another Firefox.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { Builder, By, Key } from 'selenium-webdriver';
+import firefox from 'selenium-webdriver/firefox.js';
+
+const UUID = 'c3f0a3de-0f5b-4b52-9a4e-6f1d2f5a7b10';
+const ID = 'tab-tender@vitorhmcorreia.github.io';
+const page = (name) => `moz-extension://${UUID}/${name}`;
+
+const hits = new Map();
+const server = createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://x');
+  hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
+  res.setHeader('content-type', 'text/html');
+  res.end(`<title>Page ${pathname}</title>`);
+}).listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const url = (p) => `http://127.0.0.1:${server.address().port}${p}`;
+
+const xpi = path.resolve('dist/firefox-test.xpi');
+rmSync(xpi, { force: true });
+execFileSync('zip', ['-qr', xpi, '.'], { cwd: 'dist/firefox' });
+
+const options = new firefox.Options()
+  .addArguments('-headless')
+  .setPreference('extensions.webextensions.uuids', JSON.stringify({ [ID]: UUID }));
+if (process.env.FIREFOX_BIN) options.setBinary(process.env.FIREFOX_BIN);
+// Firefox lets a driver open extension pages only with this flag.
+const service = new firefox.ServiceBuilder(process.env.GECKODRIVER ?? 'geckodriver').addArguments(
+  '--allow-system-access',
+);
+const driver = await new Builder()
+  .forBrowser('firefox')
+  .setFirefoxOptions(options)
+  .setFirefoxService(service)
+  .build();
+
+/** Runs async code in the extension page that is open. */
+const run = (fn, ...args) =>
+  driver
+    .executeAsyncScript(
+      `const done = arguments[arguments.length - 1];
+     (${fn})(...Array.from(arguments).slice(0, -1)).then((value) => done({ value }), (e) => done({ error: String(e) }));`,
+      ...args,
+    )
+    .then((r) => {
+      if (r.error) throw new Error(r.error);
+      return r.value;
+    });
+async function eventually(what, check, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    // Firefox can fail for a moment while it writes bookmarks.
+    last = await Promise.resolve()
+      .then(check)
+      .catch(() => false);
+    if (last) return console.log(`ok  ${what}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail(`${what} (last: ${JSON.stringify(last)})`);
+}
+
+/** Finds an element and acts on it, again if the page redrew in between. */
+const act = (what, id, action) =>
+  eventually(what, async () => {
+    await action(await driver.findElement(By.id(id)));
+    return true;
+  });
+
+try {
+  await driver.installAddon(xpi, true);
+  await driver.get(url('/a?utm_source=x'));
+  await driver.switchTo().newWindow('tab');
+  await driver.get(page('popup.html'));
+  const tab = await run(async () => (await chrome.tabs.query({})).find((t) => t.title === 'Page /a').id);
+  // Whether the real computer is locked must not matter here.
+  await run(async () => chrome.storage.local.set({ settings: { guards: { locked: false } } }));
+  await driver.get(page(`popup.html?tab=${tab}`));
+
+  await act('the interval button works', 'every-300', (el) => el.click());
+  await eventually('a timer starts', () =>
+    driver.findElements(By.css('.countdown')).then((x) => x.length === 1),
+  );
+  await run(async () => {
+    const { state } = await chrome.storage.local.get('state');
+    state.timers[0].dueAt = Date.now() - 1;
+    await chrome.storage.local.set({ state });
+    await chrome.alarms.create('tick', { when: Date.now() + 50 });
+  });
+  await eventually('it refreshes the page', () => hits.get('/a') === 2);
+
+  await act('the Save panel opens', 'tab-save', (el) => el.click());
+  await act('the folder gets a name', 'set-name', (el) => el.sendKeys('Set'));
+  await act('the Save button works', 'save', (el) => el.click());
+  await eventually('a save lands in the bookmarks, cleaned', () =>
+    run(async () => {
+      const [set] = (await chrome.bookmarks.search({ title: 'Set' })).filter((n) => !n.url);
+      return set ? (await chrome.bookmarks.getChildren(set.id)).map((n) => n.url).join() : '';
+    }).then((urls) => urls === url('/a')),
+  );
+  await act('Undo is offered', 'toast-action', (el) => el.click());
+  await eventually('undo removes it', () =>
+    run(async () => (await chrome.bookmarks.search({ title: 'Set' })).length === 0),
+  );
+
+  await driver.get(page('options.html'));
+  await act('a rule is typed', 'new-pattern', (el) => el.sendKeys('127.0.0.1/auto', Key.ENTER));
+  await eventually('the settings page saves a rule', () =>
+    driver.findElements(By.css('ol.rules li')).then((x) => x.length === 1),
+  );
+  const options = await driver.getWindowHandle();
+  await driver.switchTo().newWindow('tab');
+  await driver.get(url('/auto'));
+  await driver.switchTo().window(options);
+  await eventually('the rule starts a timer by itself', () =>
+    run(async () => (await chrome.storage.local.get('state')).state.timers.some((t) => t.origin === 'rule')),
+  );
+  console.log('Firefox: all good');
+} finally {
+  await driver.quit();
+  server.closeAllConnections();
+  server.close();
+  rmSync(xpi, { force: true });
+}
