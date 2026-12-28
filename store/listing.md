@@ -1,6 +1,7 @@
 # Store listing
 
-Text for the Edge, Chrome and Firefox stores. Images are in `store/`.
+Text for the Edge, Chrome and Firefox stores. Images: `listing-*.png` (1280×800) and `tile-*.png` (440×280, 1400×560)
+in this folder, made by `npm run screenshots`.
 
 **Name:** Tab Tender
 

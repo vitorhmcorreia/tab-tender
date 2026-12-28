@@ -87,7 +87,7 @@ npm run test:chromium  # the built extension in a real Chromium
 npm run test:firefox   # the built extension in a real Firefox; needs geckodriver
 npm run lint:firefox   # Mozilla's add-on checks
 npm run package        # zips for the stores
-npm run screenshots    # README and store images
+npm run screenshots    # README screenshots and store images, from the built extension
 npm run icons          # PNG icons from the SVG; needs rsvg-convert
 ```
 

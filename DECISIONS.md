@@ -11,7 +11,7 @@ Considered: Chromium only. Simpler, but the differences would then spread throug
 
 ## D2. No runtime dependencies, no UI framework (2026-12-28)
 
-The popup has three panels and the settings page six sections. A 150-line DOM helper covers that. Everything in the
+The popup has three panels and the settings page six sections. A DOM helper of about 200 lines covers that. Everything in the
 package can be read by a store reviewer, there is nothing to update for security, and the popup opens immediately.
 
 Considered: Preact or Svelte (pleasant, but a dependency and a build layer for little gain at this size); the WXT

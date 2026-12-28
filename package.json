@@ -22,7 +22,7 @@
     "test": "vitest run",
     "test:chromium": "playwright test",
     "test:firefox": "node test/e2e/firefox.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs && node scripts/store-images.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
