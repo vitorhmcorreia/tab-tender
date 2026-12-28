@@ -84,7 +84,7 @@ See the [privacy policy](PRIVACY.md).
   used last.
 - **Firefox doesn't tell extensions that the screen is locked.** Use "I'm away from the computer" there.
 - **"All tabs" means the tabs open now.** For tabs you open later, add a rule. `*` matches every page.
-- **Cleaning while browsing is careful.** Forms you send are never touched, and a tracker can stay when removing it might
+- **Cleaning while browsing is careful.** Forms that send data (POST) are never touched, and a tracker can stay when removing it might
   break the link ([details](DECISIONS.md#d30-the-browser-does-the-cleaning-from-rules-2026-12-28)).
 - Browser pages (`edge://`, `about:`) and extension stores can't be refreshed on a timer.
 

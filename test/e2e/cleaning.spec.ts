@@ -66,7 +66,9 @@ test('changes nothing while it is off, for sent forms, and for sites left alone'
   const ui = await popup(tab);
   await browseClean(ui, { leaveAlone: ['127.0.0.1/alone'] });
   expect(await visit(tab, site, '/alone?utm_source=1')).toBe('/alone?utm_source=1');
-  expect(await visit(tab, site, '/a?wsdl&fbclid=1')).toBe('/a?wsdl&fbclid=1');
+  // Chromium would rewrite the rest of these addresses.
+  for (const path of ['/a?wsdl&fbclid=1', '/a?a=1&&b=2&fbclid=1'])
+    expect(await visit(tab, site, path)).toBe(path);
   await tab.evaluate(() => {
     const form = document.querySelector('form')!;
     form.method = 'post';
@@ -127,7 +129,9 @@ test('settings: the list appears, is copied from, and goes when switched off', a
   const page = await open(context, `chrome-extension://${new URL(worker.url()).host}/options.html`);
   await expect(page.getByLabel('Also clean addresses while I browse')).toBeChecked();
   await page.getByLabel('Keep a list of cleaned links').check();
-  await expect(page.getByText('Links you clean from now on appear here.')).toBeVisible();
+  await expect(
+    page.getByText('Links cleaned while you browse, copy or open them appear here.'),
+  ).toBeVisible();
   await visit(tab, site, '/a?utm_source=1&id=7');
   await expect(page.locator('.cleaned li')).toHaveCount(1);
   await expect(page.locator('.cleaned li')).toContainText('Removed: utm_source');
@@ -170,9 +174,13 @@ test('access that was asked for cleaning switches on cleaning, and nothing else'
       return [s.cleaning.auto, s.guards.typing];
     });
   // Given in the browser's own settings, for no reason we know.
+  await api(ui, 'expectAccess', { purpose: null });
   await granted();
-  await api(ui, 'expectAccess', { purpose: 'cleaning' });
+  await expect
+    .poll(() => worker.evaluate(async () => 'accessFor' in (await chrome.storage.session.get('accessFor'))))
+    .toBe(false);
   expect(await on()).toEqual([false, false]);
+  await api(ui, 'expectAccess', { purpose: 'cleaning' });
   await granted();
   await expect.poll(on).toEqual([true, false]);
   await api(ui, 'expectAccess', { purpose: 'typing' });

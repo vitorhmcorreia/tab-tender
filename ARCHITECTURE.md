@@ -153,7 +153,7 @@ The browser looks at the address again after each change, until no rule matches.
 stops at the first match, so a rule may only match if it changes something; Chromium allows regular expressions of only
 about ten names.
 
-To know what was cleaned, the background compares the address asked for with the one sent, using `webRequest` events.
+To know what was cleaned, and to notice a site that keeps putting a parameter back, the background compares the address asked for with the one sent, using `webRequest` events.
 Chromium reports only the first of several changes, so the steps in between aren't used.
 
 ## Differences between browsers
@@ -165,7 +165,7 @@ Chromium reports only the first of several changes, so the steps in between aren
 | Site icons | `_favicon/`, from the browser's cache | inline in the tab data |
 | Opening a large set | five at a time | tabs that load when first viewed |
 | Menu on the tab strip | not available | yes |
-| Cleaning next to a parameter without a value | plain names are left in | everything is removed |
+| Cleaning next to a parameter without a value, or `&&` | plain names are left in | everything is removed |
 
 `__FIREFOX__` is set at build time and the other browser's code is removed, so each package holds only what it can run.
 

@@ -91,6 +91,7 @@ it('leaves alone what a site adds to its own address, or it would redirect forev
 it('keeps a tracker when Chromium would have to rewrite a parameter without a value', () => {
   expect(browse('https://e.com/a?wsdl&fbclid=1', {}, false)).toBe('https://e.com/a?wsdl&fbclid=1');
   expect(browse('https://e.com/a?wsdl&fbclid=1', {}, true)).toBe('https://e.com/a?wsdl');
+  expect(browse('https://e.com/a?a=1&&b=2&fbclid=1', {}, false)).toBe('https://e.com/a?a=1&&b=2&fbclid=1');
   // Families are cut out of the text, so nothing is rewritten.
   expect(browse('https://e.com/a?wsdl&utm_source=1', {}, false)).toBe('https://e.com/a?wsdl');
 });

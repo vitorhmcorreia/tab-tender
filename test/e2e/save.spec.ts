@@ -106,6 +106,9 @@ test('copies clean links as Markdown', async ({ context, site, popup }) => {
   await ui.getByRole('button', { name: 'Copy 1 link' }).click();
   await expect(ui.getByText('Copied 1 link')).toBeVisible();
   expect(await ui.evaluate(() => navigator.clipboard.readText())).toBe(`[Page /a](${site.url('/a')})`);
+  await expect
+    .poll(() => ui.evaluate(async () => (await chrome.storage.local.get('cleaned'))['cleaned']))
+    .toMatchObject({ links: 1, trackers: 1 });
 });
 
 test('two quick saves make one folder, and the second keeps the first undo', async ({

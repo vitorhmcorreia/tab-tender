@@ -204,9 +204,10 @@ Considered: listing the terms here (it would publish what it protects); a git-ig
 
 This brings in the automatic mode of the maintainer's Link Sanitizer fork, so that one extension does both. It changes
 D8, whose concern was broken sites. What keeps that small: it is off by default; only the cautious list of D7 and D26 is
-used; sent forms are never touched; the popup can leave a site alone with one click; and parameters that sites add to
+used; forms sent with POST are never touched; the popup can leave a site alone with one click; and parameters that sites add to
 their own address (`_rdr`, `guccounter`) are kept, because the site would add them again forever. If another site does
-that, it is left alone after the third time in ten seconds, until the browser closes.
+that, it is left alone after the third time in ten seconds, until the browser closes. In 0.2.0 this recognises only a site
+that returns to the same address each time, and also reacts when a user opens one link that often (see the backlog).
 
 Website access is shared with the typing safeguard. The page that asks says what for, so granting it for one never
 switches on the other, and it is given back when neither needs it.
@@ -222,12 +223,14 @@ lost. Catching clicks in every page, as Link Sanitizer 3.2 does: needs a script 
 misses links opened from other programs.
 
 Consequence: the rules can't do all that `cleanUrl` can. In Chromium, a parameter such as `fbclid` stays when the
-address also has one without a value (`?wsdl`), because the browser would rewrite that to `?wsdl=` (D9). Trackers after
-`#` stay too; they are never sent to the site.
+address also has one without a value (`?wsdl`) or an empty part (`&&`), because the browser would rewrite those (D9).
+Trackers after `#` stay too; they are never sent to the site. So do names in an unusual spelling (`FBCLID`, `fbcl%69d`),
+and the names sites add to their own address, even if the user listed them.
 
 ## D31. The list of cleaned links is off by default, the totals are not (2026-12-28)
 
-The list holds addresses that were visited, which nothing else here writes down. Totals are only numbers. The original
+The list is a small browsing history, which nothing else here keeps. Totals are only numbers. Both cover links cleaned
+while browsing, copying and opening; what is saved as a favorite isn't counted. The original
 address is kept with each entry, to get back to a page if cleaning broke it. Turning the list off deletes it.
 
 ## D32. What was not taken from Link Sanitizer (2026-12-28)

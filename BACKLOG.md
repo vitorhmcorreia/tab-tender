@@ -4,6 +4,10 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 
 ## Next
 
+- **A better loop guard for cleaning while browsing** (D29). It counts identical addresses, so a page that adds a tracker
+  back together with a changing value (`?t=<time>&fbclid=1`) reloads forever. It also leaves a site alone when a person
+  opens the same link three times in ten seconds, and the popup doesn't show that. Count per site, only what the page
+  itself starts, and show it.
 - **Publish in the stores.** The packages, [listing text](store/listing.md) and images are ready.
 - **Portuguese translation.** All texts are already in `static/_locales`; it needs a `pt_PT` file and a review.
 - **Keep tab groups when saving.** One subfolder per group, and the groups again when the set is opened.
@@ -34,6 +38,9 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 
 ## Cleaning links
 
+- More than about 470 own parameters ending in `*` exceed what Chromium allows, and the rules stay as they were.
+- If the popup closes and website access is refused, access given later in the browser's settings switches on what was
+  asked for then.
 - Search in the list of cleaned links.
 - Follow addresses that only wrap another one, such as `google.com/url?q=…`, without visiting the first.
 

@@ -68,8 +68,9 @@ export function cleanRules(options: CleanOptions, keepsFlags: boolean): CleanRul
     }
   }
   if (!keepsFlags) {
-    // `?a` and `?a=` can differ to a site that checks a signature. Then a tracker may stay.
-    rules.push(allow(PRIORITY.flags, '^[^?#]*\\?(?:[^#]*&)?[^=&#]+(?:&|#|$)'));
+    // `?a` and `?a=`, or `&&` and `&=&`, can differ to a site that checks a signature. Then a
+    // tracker may stay.
+    rules.push(allow(PRIORITY.flags, '^[^?#]*\\?(?:[^#]*&)?[^=&#]*(?:&|#|$)'));
   }
   for (const pattern of options.leaveAlone ?? []) {
     const rule = leaveAlone(pattern);

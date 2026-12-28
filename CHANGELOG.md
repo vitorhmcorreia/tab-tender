@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Copying links in the Tidy panel counts in the totals.
+- Pasted Markdown links and lists without spaces are split correctly, and file names are no longer taken for links.
+- An address with an empty part (`&&`) is left as it is in Chromium.
+- Two tracker names without a clear source are gone from the list.
+
 ## 0.2.0 (2026-12-28)
 
 - Clean addresses while you browse, before the site sees the trackers. Off until you turn it on, because it needs access

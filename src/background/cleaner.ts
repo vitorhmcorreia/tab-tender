@@ -36,7 +36,10 @@ async function install({ cleaning }: Settings): Promise<void> {
   });
 }
 
-/** Only pages being opened, and never a form being sent: a redirect could lose its contents. */
+/**
+ * Only pages being opened, and never a form sent with POST: a redirect could lose its
+ * contents. A search form (GET) is an ordinary address, and is cleaned like one.
+ */
 const PAGES = { resourceTypes: ['main_frame'], requestMethods: ['get'] };
 
 /** One rule the browser refuses would make it refuse them all. */

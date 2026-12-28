@@ -73,10 +73,18 @@ function copy(view: View): HTMLElement {
       : view.tabs.filter((x) => x.windowId === view.windowId)
   ).filter((x) => isWebPage(x.url));
   const run = async (): Promise<void> => {
-    const links = tabs.map((x) => ({ title: x.title, url: cleanUrl(x.url, view.settings.cleaning).url }));
+    const at = Date.now();
+    const links = tabs.map((x) => {
+      const { url: to, removed } = cleanUrl(x.url, view.settings.cleaning);
+      return { at, from: x.url, to, removed, title: x.title };
+    });
     try {
-      await navigator.clipboard.writeText(formatLinks(links, ui.format));
+      const text = links.map((l) => ({ title: l.title, url: l.to }));
+      await navigator.clipboard.writeText(formatLinks(text, ui.format));
       toast(plural('toast_copied', links.length));
+      await view.ask('noteCleaned', {
+        links: links.map(({ at, from, to, removed }) => ({ at, from, to, removed })),
+      });
     } catch (error) {
       toast(t('toast_failed', String(error)));
     }

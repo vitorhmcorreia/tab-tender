@@ -43,6 +43,10 @@ it.each([
   ['https://en.wikipedia.org/wiki/A_(b)', ['https://en.wikipedia.org/wiki/A_(b)']],
   ['example.com/a?b=1\nlocal file.txt\n\nwww.e.com', ['https://example.com/a?b=1', 'https://www.e.com']],
   ['[title](https://e.com/a)', ['https://e.com/a']],
+  ['[https://e.com/a](https://e.com/b?c=1)', ['https://e.com/a', 'https://e.com/b?c=1']],
+  ['https://a.com/x,https://b.com/y', ['https://a.com/x', 'https://b.com/y']],
+  ['https://a.com/?next=https://b.com/y', ['https://a.com/?next=https://b.com/y']],
+  ['notes.txt\n3.14\n3.14/2\nexample.com', []],
   ['just words', []],
   ['https://', []],
 ])('finds the links in %j', (text, links) => expect(findLinks(text)).toEqual(links));

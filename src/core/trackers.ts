@@ -96,10 +96,8 @@ export const GLOBAL_PARAMS: readonly string[] = [
   '_ke',
   'trk_contact',
   'trk_module',
-  'trk_msg',
   'trk_sid',
   'redirect_log_mongo_id',
-  'redirect_mongo_id',
   // Publishers and web analytics
   'xtor',
   'at_medium',
@@ -136,7 +134,7 @@ export const SITE_MARKERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * `host`, `path` and `pathStart` are pieces of a regular expression, because the browser's
+ * `host`, `path` and `lastPart` are pieces of a regular expression, because the browser's
  * own rules (`clean-rules.ts`) are built from them too. Keep to what RE2 understands.
  */
 export interface SiteTrackers {

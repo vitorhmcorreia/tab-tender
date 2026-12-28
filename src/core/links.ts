@@ -15,13 +15,21 @@ const escapeText = (s: string): string => s.replace(/\s+/g, ' ').replace(/[\\[\]
 const escapeUrl = (s: string): string =>
   s.replace(/[()\s<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-/** The web links in a text, in order. A line that is only an address may leave out `https://`. */
+/**
+ * The web links in a text, in order. A line that is only an address may leave out `https://`
+ * if it starts with `www.` or goes on after the name; `notes.txt` is no address.
+ */
 export function findLinks(text: string): string[] {
   return text.split('\n').flatMap((line) => {
-    const found = line.match(/https?:\/\/[^\s<>"]+/gi);
+    // `](` ends the text of a Markdown link; a list can have commas and no spaces.
+    const found = line.match(/https?:\/\/(?:(?!\]\(|[,;|]https?:\/\/)[^\s<>"])+/gi);
     if (found) return found.map(trimEnd).filter((url) => URL.canParse(url));
     const bare = line.trim();
-    return /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/.test(bare) ? [`https://${bare}`] : [];
+    return /^(?:www\.(?=\S+$)|(?=[^/?#\s]+[/?#]))[\w-]+(\.[\w-]+)*\.[a-z][\w-]+(:\d+)?([/?#]\S*)?$/i.test(
+      bare,
+    )
+      ? [`https://${bare}`]
+      : [];
   });
 }
 

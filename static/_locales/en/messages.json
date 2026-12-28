@@ -678,7 +678,7 @@
     "message": "The last 100, only on this device. It holds addresses you visited, so it is off unless you want it. Turning it off deletes the list."
   },
   "cleaned_none": {
-    "message": "Links you clean from now on appear here."
+    "message": "Links cleaned while you browse, copy or open them appear here."
   },
   "cleaned_copy": {
     "message": "Copy"
