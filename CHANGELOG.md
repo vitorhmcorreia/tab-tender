@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-28)
 
 - A slow loop is also noticed when it began with a link to a plain `http` address, and any loop on a page that makes
   Chromium fetch other pages ahead of time.
