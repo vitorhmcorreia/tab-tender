@@ -45,3 +45,18 @@ test('settings: shows what cleaning would remove', async ({ context, worker }) =
   await expect(page.locator('.result')).toContainText('https://e.com/?id=1');
   await expect(page.locator('.result')).toContainText('Removed: utm_source');
 });
+
+test('settings: shows the parameters removed by default', async ({ context, worker }) => {
+  const page = await open(context, `chrome-extension://${new URL(worker.url()).host}/options.html`);
+  const list = page.locator('details.built-in');
+  await expect(list.getByText('fbclid', { exact: true })).toBeHidden();
+  await list.getByText('Parameters removed by default').click();
+  await expect(list.getByText('fbclid', { exact: true })).toBeVisible();
+  await expect(list.getByText('youtube.com, youtu.be')).toBeVisible();
+  await expect(list.getByText('but not while you browse')).toContainText('guccounter');
+  // Saving a setting draws the page again, which must not close the list.
+  await page.getByLabel('Also remove these parameters').fill('promo_*');
+  await page.getByLabel('Never clean these sites').focus();
+  await expect(page.locator('#toast')).toHaveText('Saved');
+  await expect(list.getByText('fbclid', { exact: true })).toBeVisible();
+});

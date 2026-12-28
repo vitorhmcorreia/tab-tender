@@ -138,6 +138,8 @@ export const SITE_MARKERS: ReadonlySet<string> = new Set([
  * own rules (`clean-rules.ts`) are built from them too. Keep to what RE2 understands.
  */
 export interface SiteTrackers {
+  /** What the settings show: the pages this applies to, written like in the user's own rules. */
+  shown: readonly string[];
   /** Matches the whole hostname. */
   host: string;
   /** Matches the whole path. When absent, any path will do. */
@@ -159,6 +161,7 @@ const front = (name: string, sub = 'www|m'): string => `(?:(?:${sub})\\.)?${name
 
 export const SITE_TRACKERS: readonly SiteTrackers[] = [
   {
+    shown: ['youtube.com', 'youtu.be'],
     host: site('(?:youtube\\.com|youtu\\.be)'),
     params: [
       'si',
@@ -170,8 +173,9 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'source_ve_path',
     ],
   },
-  { host: site('open\\.spotify\\.com'), params: ['si', 'nd', 'dlsi', 'pi'] },
+  { shown: ['open.spotify.com'], host: site('open\\.spotify\\.com'), params: ['si', 'nd', 'dlsi', 'pi'] },
   {
+    shown: ['amazon.*'],
     host: front(`amazon\\.${TLD}`),
     params: [
       'ref',
@@ -203,6 +207,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     lastPart: 'ref=',
   },
   {
+    shown: ['ebay.*'],
     host: front(`ebay\\.${TLD}`),
     params: [
       '_trkparms',
@@ -220,6 +225,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['aliexpress.com', 'aliexpress.us'],
     host: site('aliexpress\\.(?:com|us)'),
     params: [
       'spm',
@@ -241,6 +247,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['etsy.com'],
     host: front('etsy\\.com'),
     params: [
       'click_key',
@@ -254,11 +261,13 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['x.com/*/status/*', 'twitter.com/*/status/*'],
     host: site('(?:x|twitter)\\.com'),
     path: '/[^?#]*/status/[^?#]*',
     params: ['s', 't', 'ref_src', 'ref_url'],
   },
   {
+    shown: ['facebook.com'],
     host: front('facebook\\.com', 'www|m|web|mbasic'),
     params: [
       '__cft__*',
@@ -282,6 +291,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['linkedin.com'],
     host: front('linkedin\\.com', 'www|m|[a-z]{2}'),
     params: [
       'trk',
@@ -298,6 +308,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['reddit.com'],
     host: front('reddit\\.com', 'www|old|new|np|sh'),
     params: [
       'share_id',
@@ -313,6 +324,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['tiktok.com'],
     host: site('tiktok\\.com'),
     params: [
       '_r',
@@ -325,14 +337,23 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'u_code',
     ],
   },
-  { host: site('medium\\.com'), params: ['source'] },
-  { host: site('nytimes\\.com'), params: ['smid', 'smtyp'] },
-  { host: site('imdb\\.com'), params: ['ref_', 'pf_rd_*'] },
-  { host: site('netflix\\.com'), params: ['trackId', 'tctx'] },
-  { host: site('bilibili\\.com'), params: ['spm_id_from', 'vd_source', 'from_source', 'from_spmid'] },
-  { host: site('store\\.steampowered\\.com'), params: ['snr'] },
-  { host: site('github\\.com'), params: ['notification_referrer_id', 'email_source', 'email_token'] },
+  { shown: ['medium.com'], host: site('medium\\.com'), params: ['source'] },
+  { shown: ['nytimes.com'], host: site('nytimes\\.com'), params: ['smid', 'smtyp'] },
+  { shown: ['imdb.com'], host: site('imdb\\.com'), params: ['ref_', 'pf_rd_*'] },
+  { shown: ['netflix.com'], host: site('netflix\\.com'), params: ['trackId', 'tctx'] },
   {
+    shown: ['bilibili.com'],
+    host: site('bilibili\\.com'),
+    params: ['spm_id_from', 'vd_source', 'from_source', 'from_spmid'],
+  },
+  { shown: ['store.steampowered.com'], host: site('store\\.steampowered\\.com'), params: ['snr'] },
+  {
+    shown: ['github.com'],
+    host: site('github\\.com'),
+    params: ['notification_referrer_id', 'email_source', 'email_token'],
+  },
+  {
+    shown: ['google.*/search'],
     host: site(`google\\.${TLD}`),
     path: '/search',
     params: [
@@ -360,6 +381,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
+    shown: ['bing.com/search'],
     host: site('bing\\.com'),
     path: '/search',
     params: [

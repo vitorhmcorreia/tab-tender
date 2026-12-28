@@ -521,6 +521,21 @@
   "opt_close_help": {
     "message": "Pinned tabs, and tabs that are playing, always stay open. You can undo it from the popup."
   },
+  "opt_builtin": {
+    "message": "Parameters removed by default"
+  },
+  "opt_builtin_help": {
+    "message": "A * at the end stands for anything that follows. If one of these breaks a site, add the site to “Never clean these sites”."
+  },
+  "opt_builtin_everywhere": {
+    "message": "On every site"
+  },
+  "opt_builtin_sites": {
+    "message": "Only on these sites"
+  },
+  "opt_builtin_kept": {
+    "message": "Removed when you save, copy or open a link, but not while you browse, because the site would add them again: $1"
+  },
   "opt_extra": {
     "message": "Also remove these parameters"
   },

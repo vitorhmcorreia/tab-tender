@@ -138,6 +138,9 @@ folder only if it is empty, and reopens closed tabs with their pin state, positi
 `core/trackers.ts`: general parameters, and per-site ones that are only safe to remove there. `pageKey()` builds on it
 to decide whether two tabs show the same page.
 
+The settings show that same list. Each site entry has a readable form of its address for this (`shown`), and a unit test
+checks that the entry applies there.
+
 **While browsing** (D29, D30) the browser cleans by itself. `core/clean-rules.ts` turns the same list and the user's
 additions into `declarativeNetRequest` rules, and `background/cleaner.ts` installs them whenever these settings change
 or a new version arrives. From strongest to weakest:

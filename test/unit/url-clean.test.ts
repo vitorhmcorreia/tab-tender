@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SITE_TRACKERS } from '../../src/core/trackers.ts';
 import { cleanUrl, pageKey } from '../../src/core/url-clean.ts';
 
 const clean = (url: string): string => cleanUrl(url).url;
@@ -82,4 +83,14 @@ it.each([
 it('removes newsletter, cross-domain and embed trackers', () => {
   const url = 'https://a.com/?id=1&ck_subscriber_id=9&_ga_AB12=2.1&ref_src=twsrc%5Etfw';
   expect(cleanUrl(url).url).toBe('https://a.com/?id=1');
+});
+
+describe('the addresses shown in the settings are the ones the site rules apply to', () => {
+  it.each(SITE_TRACKERS.flatMap((s) => s.shown.map((shown) => [shown, s] as const)))('%s', (shown, s) => {
+    const page = `https://${shown.replace('.*', '.com').replaceAll('*', '1')}`;
+    for (const param of s.params) {
+      const name = param.replace('*', 'x');
+      expect(cleanUrl(`${page}?${name}=1`).removed).toEqual([name]);
+    }
+  });
 });

@@ -38,7 +38,7 @@ It makes no network requests of its own, has no account and collects nothing.
 **Clean links as you browse** (optional)
 
 - Trackers such as `utm_source` and `fbclid` are removed before the page is asked for, so the site never sees them.
-- Leave a site alone with one click, and add parameters of your own.
+- See which parameters are removed by default, add your own, and leave a site alone with one click.
 - See how much was removed and, if you want, a list of the last 100 links.
 
 | Shortcut | Action |

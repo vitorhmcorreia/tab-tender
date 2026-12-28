@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The settings show which parameters are removed by default, on every site and on particular ones.
+
 ## 0.2.2 (2026-12-28)
 
 - A slow loop is also noticed when it began with a link to a plain `http` address, and any loop on a page that makes

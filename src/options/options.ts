@@ -1,6 +1,7 @@
 import { type Cleaned, NOTHING_CLEANED } from '../core/cleaned.ts';
 import { formatInterval, parseInterval } from '../core/interval.ts';
 import { exportSettings, MAX_PRESETS } from '../core/settings.ts';
+import { GLOBAL_PARAMS, SITE_MARKERS, SITE_TRACKERS } from '../core/trackers.ts';
 import type { Rule, RuleAction, Settings, TabInfo } from '../core/types.ts';
 import { cleanUrl } from '../core/url-clean.ts';
 import { matchesPattern, parsePattern } from '../core/url-match.ts';
@@ -17,6 +18,7 @@ let shortcuts: chrome.commands.Command[] = [];
 let cleaned: Cleaned = NOTHING_CLEANED;
 const draft = { pattern: '', action: 'refresh' as RuleAction, interval: '5m', error: '' };
 let tried = '';
+let builtInOpen = false;
 
 const section = (id: string): HTMLElement => document.getElementById(id)!;
 const inputValue = (e: Event): string => (e.target as HTMLInputElement).value;
@@ -413,9 +415,48 @@ function cleaning(): HTMLElement[] {
       }),
       h('div', { id: 'try-result', 'aria-live': 'polite' }, tryResult()),
     ),
+    builtIn(),
     lines('extraParams', 'opt_extra', 'opt_extra_help', 'ref\npromo_*'),
     lines('leaveAlone', 'opt_leave', 'opt_leave_help', 'example.com'),
   ];
+}
+
+/** The tracker list itself, so that it can't say something else than what is removed. */
+function builtIn(): HTMLElement {
+  const names = (params: readonly string[]): HTMLElement =>
+    h(
+      'ul',
+      { class: 'names' },
+      params.map((name) => h('li', {}, h('code', {}, name))),
+    );
+  const all = [...GLOBAL_PARAMS, ...SITE_TRACKERS.flatMap((s) => s.params)];
+  const kept = [...new Set(all)].filter((name) => SITE_MARKERS.has(name.toLowerCase()));
+  return h(
+    'details',
+    {
+      class: 'built-in',
+      open: builtInOpen,
+      ontoggle: (e: Event) => (builtInOpen = (e.target as HTMLDetailsElement).open),
+    },
+    h('summary', { id: 'built-in' }, t('opt_builtin')),
+    h(
+      'div',
+      { class: 'group' },
+      h('small', {}, t('opt_builtin_help')),
+      h('h3', {}, t('opt_builtin_everywhere')),
+      names(GLOBAL_PARAMS),
+      h('h3', {}, t('opt_builtin_sites')),
+      h(
+        'dl',
+        {},
+        SITE_TRACKERS.flatMap((s) => [
+          h('dt', {}, s.shown.join(', ')),
+          h('dd', {}, names(s.lastPart ? [...s.params, `/${s.lastPart}*`] : s.params)),
+        ]),
+      ),
+      h('small', {}, t('opt_builtin_kept', kept.join(', '))),
+    ),
+  );
 }
 
 async function setAuto(auto: boolean): Promise<void> {
