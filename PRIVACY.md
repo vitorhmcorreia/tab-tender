@@ -15,7 +15,8 @@ contact that website, exactly as if you had done it.
   days if the tab doesn't come back (or the next time the browser runs after that).
 - Until the browser closes: which tab you are viewing and when you left others in the last ten minutes, by number and
   not by address; which tabs played sound or hold unsent text; and what is needed to undo your last save or close,
-  including the addresses of the closed tabs.
+  including the addresses of the closed tabs. While cleaning addresses as you browse, also the names of sites that keep
+  putting a tracker back, so that they are left alone.
 - How many links were cleaned and how many trackers were removed. If you turn on "Keep a list of cleaned links", also the
   last 100 of those links, before and after cleaning. Turning it off deletes the list, and you can clear it at any time.
 - Saved sets are ordinary bookmarks. If you sync bookmarks with your browser account, they sync too.
@@ -29,7 +30,8 @@ resetting the settings, gives the access back, unless the option below still nee
 
 If you turn on "Also clean addresses while I browse", it asks for the same access. The browser then removes trackers from
 the address of each page you open, before asking the website for it. The extension sees these addresses in order to
-count what was removed. It stores them only in the list described above, and only if you turned that on.
+count what was removed. It stores them only in the list described above, and only if you turned that on. With only the
+first option on, the browser reports these addresses too, and the extension discards them at once.
 
 **Private windows**
 

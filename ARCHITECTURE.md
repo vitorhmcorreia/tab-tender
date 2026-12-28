@@ -61,6 +61,9 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `undo` | What the last save or close needs to be undone |
 | `accessFor` | While the browser asks for website access: which feature wanted it |
 
+The browser itself keeps the rules for cleaning while browsing: the normal ones across restarts, and the sites the loop
+guard leaves alone until it closes.
+
 The popup keeps two small things in its own `localStorage`: the panel last used, and a "Not now" to the typing
 safeguard.
 
