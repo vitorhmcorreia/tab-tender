@@ -86,6 +86,15 @@ it('removes newsletter, cross-domain and embed trackers', () => {
 });
 
 describe('the addresses shown in the settings are the ones the site rules apply to', () => {
+  it('every site rule shows one', () => {
+    expect(SITE_TRACKERS.filter((s) => !s.shown.length)).toEqual([]);
+  });
+
+  it.each(SITE_TRACKERS.filter((s) => s.lastPart))('$shown: the last part of the path', (s) => {
+    const page = `https://${s.shown[0]!.replace('.*', '.com')}/a`;
+    expect(cleanUrl(`${page}/${s.lastPart}x`)).toEqual({ url: page, removed: [`${s.lastPart}x`] });
+  });
+
   it.each(SITE_TRACKERS.flatMap((s) => s.shown.map((shown) => [shown, s] as const)))('%s', (shown, s) => {
     const page = `https://${shown.replace('.*', '.com').replaceAll('*', '1')}`;
     for (const param of s.params) {

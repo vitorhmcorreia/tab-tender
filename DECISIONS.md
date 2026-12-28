@@ -232,6 +232,8 @@ The list is a small browsing history, which nothing else here keeps. Totals are 
 while browsing, copying and opening; what is saved as a favorite isn't counted. The original
 address is kept with each entry, to get back to a page if cleaning broke it. Turning the list off deletes it.
 
+While addresses are cleaned as you browse, the original would be cleaned again, so the site must be left alone first.
+
 ## D32. What was not taken from Link Sanitizer (2026-12-28)
 
 Version 3.1, on which the fork is based, and 3.2 were compared.

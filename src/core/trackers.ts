@@ -138,7 +138,11 @@ export const SITE_MARKERS: ReadonlySet<string> = new Set([
  * own rules (`clean-rules.ts`) are built from them too. Keep to what RE2 understands.
  */
 export interface SiteTrackers {
-  /** What the settings show: the pages this applies to, written like in the user's own rules. */
+  /**
+   * What the settings show: the pages this applies to, for a person to read. Not a pattern as in
+   * the user's own rules: those don't accept `amazon.*`, and `facebook.com` there means every
+   * subdomain.
+   */
   shown: readonly string[];
   /** Matches the whole hostname. */
   host: string;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Clearer help in Link cleaning: how to exclude a site, and that opening a clean link counts too.
+
 ## 0.2.3 (2026-12-28)
 
 - The settings show which parameters are removed by default, on every site and on particular ones.

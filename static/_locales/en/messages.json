@@ -525,7 +525,7 @@
     "message": "Parameters removed by default"
   },
   "opt_builtin_help": {
-    "message": "A * at the end stands for anything that follows. If one of these breaks a site, add the site to “Never clean these sites”."
+    "message": "A * at the end stands for anything that follows. If one of these breaks a site, add its full address, such as amazon.de, to “Never clean these sites”."
   },
   "opt_builtin_everywhere": {
     "message": "On every site"
@@ -564,7 +564,7 @@
     "message": "That isn't a web link."
   },
   "opt_clean_help": {
-    "message": "Removes parameters that only track you, such as utm_source and fbclid, and keeps the ones a page needs. It applies whenever you save or copy links."
+    "message": "Removes parameters that only track you, such as utm_source and fbclid, and keeps the ones a page needs. It applies whenever you save, copy or open links with Tab Tender."
   },
   "keys_none": {
     "message": "Not set"

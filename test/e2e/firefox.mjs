@@ -134,6 +134,13 @@ try {
   await eventually('the settings page saves a rule', () =>
     driver.findElements(By.css('ol.rules li')).then((x) => x.length === 1),
   );
+  await act('the default parameters are opened', 'built-in', (el) => el.click());
+  await eventually('and can be read', () =>
+    driver.findElement({ css: 'details.built-in .names' }).then(async (el) => {
+      const text = await el.getText();
+      return text.includes('utm_*') && text.includes('fbclid');
+    }),
+  );
   const options = await driver.getWindowHandle();
   await driver.switchTo().newWindow('tab');
   await driver.get(url('/auto'));
