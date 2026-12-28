@@ -17,16 +17,17 @@ It makes no network requests of its own, has no account and collects nothing.
   to 7 days (`45s`, `1h 30m`, `1:30`).
 - Leave out pinned tabs, a page, or a whole site.
 - Write rules such as "refresh `grafana.example.com` every 5 minutes" that apply to matching tabs from then on.
-- A refresh waits while you're viewing the tab, while it plays sound, while the screen is locked or while you're
-  offline. With your permission, it also waits while a page holds text you haven't sent. It then happens as soon as the
-  reason is gone.
+- A refresh waits while you're viewing the tab (and for 30 seconds after), while it plays sound, while the screen is
+  locked, or while you're offline. It can also wait while you're away from the computer. With your permission, it waits
+  while a page holds text you haven't sent or plays silent video. It isn't skipped: it happens when the reason is gone.
 - Timers survive a browser restart.
 
 **Save to favorites**
 
 - Save all tabs into a dated folder, without pinned tabs, repeats or tracking parameters.
 - See exactly what will be saved, and untick what you don't want.
-- Optionally close the tabs afterwards. Undo brings everything back.
+- Optionally close the tabs afterwards. Tabs that are playing or hold unsent text stay open, and undo brings the others
+  back.
 - Open a saved folder again as a set of tabs.
 
 **Tidy up**
@@ -60,7 +61,7 @@ Tab Tender isn't in the browser stores yet. Download the package for your browse
 | Tabs | Read tab addresses and titles, and reload, open and close tabs |
 | Bookmarks | Save sets of tabs and open them again |
 | Clipboard | Copy a clean link from a shortcut or the menu |
-| Idle | Know when the screen is locked |
+| Idle | Know when the screen is locked or nobody is at the computer |
 | Alarms, storage, context menus, favicon, offscreen, scripting | Timers, settings, menu entries, site icons from the browser's cache, copying on Chromium, and the optional check below |
 | Access to websites (**optional**) | Only if you turn on "It has text I haven't sent" |
 
@@ -70,6 +71,10 @@ See the [privacy policy](PRIVACY.md).
 
 - **30 seconds is the shortest interval.** Browsers don't wake an extension more often than that reliably.
 - **Private windows are not supported**, on purpose: timers remember addresses, and private ones must not be stored.
+- **Unsent text is noticed only with your permission**, which the popup offers when you start a timer. Text typed
+  *before* the timer was set is found in ordinary form fields; in rich editors and some web apps, only in the field you
+  used last.
+- **Firefox doesn't tell extensions that the screen is locked.** Use "I'm away from the computer" there.
 - **"All tabs" means the tabs open now.** For tabs you open later, add a rule. `*` matches every page.
 - Browser pages (`edge://`, `about:`) and extension stores can't be refreshed on a timer.
 

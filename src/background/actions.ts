@@ -36,7 +36,10 @@ export async function toggleTimer(tab: chrome.tabs.Tab): Promise<void> {
 }
 
 export const saveWindow = (tab: chrome.tabs.Tab): Promise<void> =>
-  withFeedback(tab.id, async () => (await save({ scope: tab.windowId, name: '', unticked: [] })).saved > 0);
+  withFeedback(tab.id, async () => {
+    const { saved, present } = await save({ scope: tab.windowId, name: '', unticked: [] });
+    return saved + present > 0;
+  });
 
 export const copyLink = (tab: chrome.tabs.Tab, url: string | undefined): Promise<void> =>
   withFeedback(tab.id, async () => {

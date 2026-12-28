@@ -25,6 +25,8 @@ export interface Settings {
     audio: boolean;
     viewing: boolean;
     locked: boolean;
+    /** Nobody has used the keyboard or mouse for a while. */
+    idle: boolean;
     offline: boolean;
   };
   rules: Rule[];
@@ -47,7 +49,7 @@ export interface Settings {
 export type TimerOrigin = 'tab' | 'all' | 'rule';
 
 export type HoldReason =
-  'offline' | 'locked' | 'excluded' | 'internal' | 'unloaded' | 'viewing' | 'audio' | 'typing';
+  'offline' | 'locked' | 'idle' | 'excluded' | 'internal' | 'unloaded' | 'viewing' | 'audio' | 'typing';
 
 export interface Hold {
   reason: HoldReason;

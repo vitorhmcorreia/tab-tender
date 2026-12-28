@@ -5,10 +5,9 @@ import { cleanUrl } from '../core/url-clean.ts';
 import { matchesPattern, parsePattern } from '../core/url-match.ts';
 import { isFirefox, plural, t, type MessageKey } from '../shared/i18n.ts';
 import { call, type SettingsPatch } from '../shared/messages.ts';
+import { PAGE_ACCESS } from '../shared/page-access.ts';
 import { queryTabs, readSettings } from '../shared/storage.ts';
 import { checkbox, h, iconButton, localizePage, render, toast } from '../ui/dom.ts';
-
-const PAGE_ACCESS = { origins: ['http://*/*', 'https://*/*'] };
 
 let settings: Settings;
 let tabs: TabInfo[] = [];
@@ -20,10 +19,11 @@ let tried = '';
 const section = (id: string): HTMLElement => document.getElementById(id)!;
 const inputValue = (e: Event): string => (e.target as HTMLInputElement).value;
 
-async function patch(change: SettingsPatch): Promise<void> {
+async function patch(change: SettingsPatch, deleted?: { text: string; undo: () => void }): Promise<void> {
   try {
     await call('patchSettings', { patch: change });
-    toast(t('opt_saved'), undefined, 1500);
+    if (deleted) toast(deleted.text, { label: t('undo'), run: deleted.undo });
+    else toast(t('opt_saved'), undefined, 1500);
   } catch (error) {
     toast(t('toast_failed', String(error)));
   }
@@ -82,7 +82,6 @@ function refreshing(): HTMLElement[] {
         return;
       }
       await patch({ guards: { [name]: value } });
-      if (name === 'typing' && !value) await chrome.permissions.remove(PAGE_ACCESS).catch(() => false);
     };
     return checkbox(
       `guard-${name}`,
@@ -138,7 +137,9 @@ function refreshing(): HTMLElement[] {
       guard('viewing'),
       guard('typing'),
       guard('audio'),
-      guard('locked'),
+      // Firefox can't tell that the screen is locked, only that nobody is there.
+      ...(isFirefox ? [] : [guard('locked')]),
+      guard('idle'),
       guard('offline'),
     ),
   ];
@@ -292,9 +293,13 @@ function rules(): HTMLElement[] {
                   () => move(i, i + 1),
                   i === settings.rules.length - 1,
                 ),
-                iconButton(`delete-${rule.id}`, 'trash', t('rule_delete', rule.pattern), () =>
-                  save(settings.rules.filter((r) => r !== rule)),
-                ),
+                iconButton(`delete-${rule.id}`, 'trash', t('rule_delete', rule.pattern), () => {
+                  const before = settings.rules;
+                  void patch(
+                    { rules: before.filter((r) => r !== rule) },
+                    { text: t('toast_rule_deleted', rule.pattern), undo: () => save(before) },
+                  );
+                }),
               ),
               h('small', { class: 'matches' }, matching(rule.pattern)),
             ),

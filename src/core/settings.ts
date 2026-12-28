@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   refresh: { presetsSec: [300, 600, 900, 1800], skipPinned: true, bypassCache: false },
   // `typing` needs access to web pages, so it starts off until the user grants it.
-  guards: { typing: false, audio: true, viewing: true, locked: true, offline: true },
+  // `idle` would stop a dashboard on the wall, so it is a choice.
+  guards: { typing: false, audio: true, viewing: true, locked: true, idle: false, offline: true },
   rules: [],
   save: { parentFolderId: null, skipPinned: true, cleanLinks: true, closeAfter: false },
   cleaning: { extraParams: [], leaveAlone: [] },
@@ -59,6 +60,7 @@ export function normalizeSettings(input: unknown): Settings {
       audio: bool(guards['audio'], d.guards.audio),
       viewing: bool(guards['viewing'], d.guards.viewing),
       locked: bool(guards['locked'], d.guards.locked),
+      idle: bool(guards['idle'], d.guards.idle),
       offline: bool(guards['offline'], d.guards.offline),
     },
     rules: normalizeRules(src['rules']),

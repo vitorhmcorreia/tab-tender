@@ -3,16 +3,20 @@ import {
   afterRefresh,
   AUDIO_QUIET_MS,
   claimOrphan,
+  clock,
+  dropOldOrphans,
   eligibility,
   EMPTY_STATE,
   holdReason,
   isDue,
   newTimer,
   nextWake,
+  ORPHAN_LIFE_MS,
   putOnHold,
   reconcile,
   resolveTimer,
   resume,
+  VIEWING_GRACE_MS,
   type HoldFacts,
 } from '../../src/core/schedule.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../src/core/settings.ts';
@@ -87,6 +91,25 @@ describe('which timer a tab gets', () => {
     expect(isDue(stopped, NOW + 1e9)).toBe(false);
   });
 
+  it('forgets that stop when another rule takes over', () => {
+    const s = withRules(rule('a.com', 'refresh'), rule('b.com', 'refresh', 90));
+    const stopped = { ...resolveTimer(tab(), undefined, s, NOW)!, stopped: true };
+    const next = resolveTimer(tab({ url: 'https://b.com/' }), stopped, s, NOW);
+    expect(next).toMatchObject({ stopped: false, intervalSec: 90 });
+    expect(resolveTimer(tab({ url: 'https://c.com/' }), stopped, s, NOW)).toBeUndefined();
+    expect(resolveTimer(tab({ url: 'about:blank' }), stopped, s, NOW)?.stopped).toBe(true);
+  });
+
+  it('ends a hold when the rule gets another interval', () => {
+    const held = putOnHold(
+      resolveTimer(tab(), undefined, withRules(rule('a.com', 'refresh')), NOW)!,
+      'audio',
+      NOW,
+    );
+    const changed = resolveTimer(tab(), held, withRules(rule('a.com', 'refresh', 3600)), NOW + 5000);
+    expect(changed).toMatchObject({ hold: null, dueAt: NOW + 5000 + 3600_000 });
+  });
+
   it('explains why "all tabs" leaves a tab out', () => {
     const s = withRules(rule('b.com', 'never'));
     expect(eligibility(tab(), s)).toBe('ok');
@@ -101,7 +124,9 @@ describe('holding a refresh back', () => {
     tab: tab(),
     online: true,
     locked: false,
-    windowFocused: true,
+    idle: false,
+    viewing: false,
+    leftAt: null,
     lastAudibleAt: null,
     now: NOW,
     ...over,
@@ -116,14 +141,19 @@ describe('holding a refresh back', () => {
   it.each([
     ['offline', { online: false }],
     ['locked', { locked: true }],
-    ['viewing', { tab: tab({ active: true }) }],
+    ['viewing', { viewing: true }],
+    ['viewing', { leftAt: NOW - VIEWING_GRACE_MS + 1 }],
     ['audio', { tab: tab({ audible: true }) }],
     ['audio', { lastAudibleAt: NOW - AUDIO_QUIET_MS + 1 }],
     ['internal', { tab: tab({ url: 'about:blank' }) }],
   ] as const)('%s', (reason, over) => expect(why(over)).toBe(reason));
 
-  it('refreshes the front tab of a window that is not in use', () => {
-    expect(why({ tab: tab({ active: true }), windowFocused: false })).toBeNull();
+  it('refreshes a tab the user left a while ago', () => {
+    expect(why({ leftAt: NOW - VIEWING_GRACE_MS })).toBeNull();
+  });
+  it('waits for somebody at the keyboard only when asked to', () => {
+    expect(why({ idle: true })).toBeNull();
+    expect(why({ idle: true }, 'tab', normalizeSettings({ guards: { idle: true } }))).toBe('idle');
   });
   it('refreshes again once the sound has been off for a while', () => {
     expect(why({ lastAudibleAt: NOW - AUDIO_QUIET_MS })).toBeNull();
@@ -140,12 +170,12 @@ describe('holding a refresh back', () => {
       guards: { viewing: false, audio: false, locked: false, offline: false },
     });
     expect(
-      why({ tab: tab({ active: true, audible: true }), online: false, locked: true }, 'tab', off),
+      why({ viewing: true, tab: tab({ audible: true }), online: false, locked: true }, 'tab', off),
     ).toBeNull();
   });
   it('respects "also refresh while I\'m viewing it"', () => {
     const t = newTimer(tab(), 'tab', 60, NOW, { evenWhenViewing: true });
-    expect(holdReason(t, facts({ tab: tab({ active: true }) }), DEFAULT_SETTINGS)).toBeNull();
+    expect(holdReason(t, facts({ viewing: true, leftAt: NOW }), DEFAULT_SETTINGS)).toBeNull();
   });
   it('keeps the start of a hold while the reason stays the same', () => {
     const first = putOnHold(newTimer(tab(), 'tab', 60, NOW), 'viewing', NOW);
@@ -162,6 +192,28 @@ describe('timekeeping', () => {
     expect(nextWake(state({ timers: [a, { ...b, stopped: true }] }))).toBe(a.dueAt);
     expect(nextWake(state({ timers: [a], pausedAt: NOW }))).toBeNull();
     expect(nextWake(EMPTY_STATE)).toBeNull();
+  });
+
+  it('never asks to be woken in the past for a timer that is not due', () => {
+    const t = {
+      ...newTimer(tab(), 'tab', 3600, NOW),
+      hold: { reason: 'audio', since: 0, recheckAt: 5 },
+    } as const;
+    expect(nextWake(state({ timers: [t] }))).toBe(t.dueAt);
+  });
+
+  it('forgets a timer whose tab stays away, also while paused', () => {
+    const orphans = [{ timer: newTimer(tab(), 'tab', 60, NOW), since: NOW }];
+    const s = state({ orphans, pausedAt: NOW });
+    expect(nextWake(s)).toBe(NOW + ORPHAN_LIFE_MS);
+    expect(dropOldOrphans(s, NOW + ORPHAN_LIFE_MS - 1)).toBe(s);
+    expect(dropOldOrphans(s, NOW + ORPHAN_LIFE_MS).orphans).toEqual([]);
+  });
+
+  it('gives a timer set during a pause its full interval, not the pause as well', () => {
+    const paused = state({ pausedAt: NOW });
+    const t = newTimer(tab(), 'tab', 300, clock(paused, NOW + 7_200_000));
+    expect(resume({ ...paused, timers: [t] }, NOW + 7_500_000).timers[0]!.dueAt).toBe(NOW + 7_800_000);
   });
 
   it('counts from the refresh that happened, so a late one does not cause two', () => {

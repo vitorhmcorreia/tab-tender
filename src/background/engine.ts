@@ -1,9 +1,19 @@
-import { afterRefresh, holdReason, isDue, nextWake, putOnHold } from '../core/schedule.ts';
+import {
+  afterRefresh,
+  dropOldOrphans,
+  holdReason,
+  IDLE_AFTER_SEC,
+  isDue,
+  nextWake,
+  putOnHold,
+  VIEWING_GRACE_MS,
+} from '../core/schedule.ts';
 import type { HoldReason, Timer } from '../core/types.ts';
 import { readSettings, readState, toTabInfo } from '../shared/storage.ts';
+import { lastLeftAt, noteAttention, viewedTab } from './attention.ts';
 import { paintBadges } from './badge.ts';
 import { readTabFact, updateState } from './store.ts';
-import { hasUnsavedText } from './typing.ts';
+import { askPage } from './typing.ts';
 
 /**
  * One alarm drives every timer: it is always set for whichever is due next. See
@@ -15,6 +25,9 @@ export const ALARM = 'tick';
 const GAP_MS = 500;
 /** Chrome postpones alarms closer than this; a plain timeout covers the gap. */
 const ALARM_FLOOR_MS = 30_000;
+/** If a timer is still overdue right after a pass, something went wrong. Never spin on it. */
+const RETRY_MS = 1000;
+const RETRY_AFTER_ERROR_MS = 30_000;
 /** The page was loaded some other way since, so refreshing right now would be a waste. */
 const STARTS_OVER: readonly HoldReason[] = ['unloaded', 'internal', 'excluded'];
 
@@ -31,37 +44,40 @@ export function tick(): Promise<void> {
     return running;
   }
   running = (async () => {
+    let retry = RETRY_AFTER_ERROR_MS;
     try {
       do {
         again = false;
         await pass();
       } while (again);
+      retry = RETRY_MS;
     } finally {
       running = null;
-      await arm();
+      await arm(retry);
     }
   })();
   return running;
 }
 
 /** Sets the alarm for the next timer. Call after any change to the timers. */
-export async function arm(): Promise<void> {
+export async function arm(notBefore = 0): Promise<void> {
   clearTimeout(timeout);
   const at = nextWake(await readState());
   if (at === null) {
     await chrome.alarms.clear(ALARM);
     return;
   }
-  const wait = at - Date.now();
-  if (wait < ALARM_FLOOR_MS) timeout = setTimeout(() => void tick(), Math.max(0, wait));
-  await chrome.alarms.create(ALARM, { when: Math.max(at, Date.now() + 1000) });
+  const wait = Math.max(at - Date.now(), notBefore);
+  if (wait < ALARM_FLOOR_MS) timeout = setTimeout(() => void tick(), wait);
+  await chrome.alarms.create(ALARM, { when: Date.now() + Math.max(wait, 1000) });
 }
 
 async function pass(): Promise<void> {
-  const state = await readState();
+  const state = await updateState((s) => dropOldOrphans(s, Date.now()));
   if (state.pausedAt !== null) return;
   const due = state.timers.filter((t) => isDue(t, Date.now())).sort((a, b) => a.dueAt - b.dueAt);
   if (!due.length) return;
+  await noteAttention();
 
   let refreshed = false;
   for (const timer of due) {
@@ -78,31 +94,43 @@ async function handle(timer: Timer): Promise<boolean> {
     await change(timer, () => null);
     return false;
   }
-  const [window, popups, idle, lastAudibleAt] = await Promise.all([
-    chrome.windows.get(tab.windowId).catch(() => null),
-    // Our own popup can take the focus from the window. The user has not left the tab.
-    chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.POPUP] }).catch(() => []),
-    chrome.idle.queryState(60),
+  const [viewed, leftAt, idle, lastAudibleAt] = await Promise.all([
+    viewedTab(),
+    lastLeftAt(tab.id),
+    chrome.idle.queryState(IDLE_AFTER_SEC),
     readTabFact('audible', tab.id),
   ]);
   const now = Date.now();
+  const viewing = viewed === tab.id;
   let reason = holdReason(
     timer,
     {
       tab,
       online: navigator.onLine,
       locked: idle === 'locked',
-      windowFocused: (window?.focused ?? false) || popups.some((p) => p.windowId === tab.windowId),
+      idle: idle !== 'active',
+      viewing,
+      leftAt,
       lastAudibleAt: typeof lastAudibleAt === 'number' ? lastAudibleAt : null,
       now,
     },
     settings,
   );
-  if (!reason && settings.guards.typing && (await hasUnsavedText(tab.id))) reason = 'typing';
+  if (!reason && settings.guards.typing && !tab.discarded) {
+    const page = await askPage(tab.id);
+    if (page.typing) reason = 'typing';
+    else if (page.video && settings.guards.audio) reason = 'audio';
+  }
 
   if (reason) {
-    const unchanged = timer.hold?.reason === reason && timer.hold.recheckAt > now;
-    if (!unchanged && (await change(timer, (t) => putOnHold(t, reason, now)))) await paintBadges(tab.id);
+    // Once the user has left the tab, the end of the wait is known.
+    const until = reason === 'viewing' && !viewing && leftAt !== null ? leftAt + VIEWING_GRACE_MS : undefined;
+    const { hold } = timer;
+    const unchanged =
+      hold?.reason === reason && hold.recheckAt > now && (until ?? hold.recheckAt) === hold.recheckAt;
+    if (!unchanged && (await change(timer, (t) => putOnHold(t, reason, now, until)))) {
+      await paintBadges(tab.id);
+    }
     return false;
   }
   if (timer.hold && STARTS_OVER.includes(timer.hold.reason)) {

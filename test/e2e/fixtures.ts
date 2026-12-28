@@ -108,11 +108,30 @@ export async function setSettings(worker: Worker, change: (s: Settings) => void)
   await worker.evaluate((s) => chrome.storage.local.set({ settings: s }), settings);
 }
 
-/** Pretends the interval has passed. */
-export const makeDue = (worker: Worker): Promise<void> =>
+/** Calls the background the way the popup does. */
+export const api = (page: Page, method: string, arg: unknown = {}): Promise<unknown> =>
+  page.evaluate(([method, arg]) => chrome.runtime.sendMessage({ kind: 'api', method, arg }), [method, arg]);
+
+/** Pretends the user left every other tab long ago. */
+export const forgetLeaving = (worker: Worker): Promise<void> =>
   worker.evaluate(async () => {
+    for (;;) {
+      const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const { attention } = await chrome.storage.session.get<{ attention?: { tabId: number } }>('attention');
+      if (attention?.tabId === front?.id) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const { attention } = await chrome.storage.session.get<{ attention: object }>('attention');
+    await chrome.storage.session.set({ attention: { ...attention, left: {} } });
+  });
+
+/** Pretends the interval has passed, and the moment after leaving a tab too. */
+export const makeDue = async (worker: Worker): Promise<void> => {
+  await forgetLeaving(worker);
+  await worker.evaluate(async () => {
     const { state } = await chrome.storage.local.get<{ state: TimerState }>('state');
     const timers = state.timers.map((t) => ({ ...t, dueAt: Date.now() - 1 }));
     await chrome.storage.local.set({ state: { ...state, timers } });
     await chrome.alarms.create('tick', { when: Date.now() + 50 });
   });
+};

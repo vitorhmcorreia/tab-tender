@@ -5,6 +5,7 @@ import { pagePattern, sitePattern } from '../core/url-match.ts';
 import { plural, t, type MessageKey } from '../shared/i18n.ts';
 import type { Scope } from '../shared/messages.ts';
 import { checkbox, favicon, h, iconButton, segmented, toast } from '../ui/dom.ts';
+import { PAGE_ACCESS } from '../shared/page-access.ts';
 import type { View } from './popup.ts';
 
 type Target = 'tab' | 'window' | 'all';
@@ -44,6 +45,8 @@ function currentTab(view: View): HTMLElement | null {
   const timer = running(view).find((x) => x.tabId === tab.id);
   const { never } = matchRules(view.settings.rules, tab.url);
   const paused = view.state.pausedAt !== null;
+  const off = view.state.timers.find((x) => x.stopped && x.tabId === tab.id);
+  const halted = off && view.settings.rules.find((r) => r.id === off.ruleId);
 
   const page = h(
     'div',
@@ -78,7 +81,25 @@ function currentTab(view: View): HTMLElement | null {
       'section',
       { class: 'now' },
       page,
-      h('p', { class: 'status muted' }, t(isWebPage(tab.url) ? 'state_off' : 'state_internal')),
+      halted
+        ? h('p', { class: 'status muted' }, t('state_stopped', halted.pattern))
+        : h('p', { class: 'status muted' }, t(isWebPage(tab.url) ? 'state_off' : 'state_internal')),
+      halted
+        ? h(
+            'div',
+            { class: 'actions' },
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'button',
+                id: 'start-again',
+                onclick: () => void view.ask('resumeRule', { tabId: tab.id }),
+              },
+              t('start_again'),
+            ),
+          )
+        : null,
     );
   }
   const rule = timer.origin === 'rule' ? view.settings.rules.find((r) => r.id === timer.ruleId) : undefined;
@@ -136,7 +157,33 @@ function currentTab(view: View): HTMLElement | null {
           (value) => void view.ask('setEvenWhenViewing', { tabId: tab.id, value }),
         )
       : null,
+    protect(view),
     h('div', { class: 'track' }, h('i', { 'data-track': tab.id })),
+  );
+}
+
+/** Offers the safeguard for unsent text once, where it matters: on a tab with a timer. */
+function protect(view: View): HTMLElement | null {
+  if (view.settings.guards.typing || localStorage.getItem('protect') === 'no') return null;
+  const accept = async (): Promise<void> => {
+    // Must be the first thing after the click, or the browser refuses to ask. The question
+    // can close this popup; the background then switches the safeguard on.
+    if (!(await chrome.permissions.request(PAGE_ACCESS))) return;
+    if (await view.ask('patchSettings', { patch: { guards: { typing: true } } })) toast(t('protect_on'));
+  };
+  const button = (id: string, label: string, onclick: () => void): HTMLElement =>
+    h('button', { type: 'button', class: 'link', id, onclick }, label);
+  return h(
+    'p',
+    { class: 'protect muted' },
+    t('protect_ask'),
+    ' ',
+    button('protect-yes', t('protect_yes'), () => void accept()),
+    ' ',
+    button('protect-no', t('protect_no'), () => {
+      localStorage.setItem('protect', 'no');
+      view.redraw();
+    }),
   );
 }
 
@@ -231,25 +278,36 @@ function neverLinks(view: View): HTMLElement | null {
   if (!tab || !isWebPage(tab.url) || matchRules(view.settings.rules, tab.url).never) return null;
   const site = sitePattern(tab.url);
   const page = pagePattern(tab.url);
-  const link = (id: string, pattern: string, label: string): HTMLElement =>
+  const { rules } = view.settings;
+  const timer = running(view).find((x) => x.tabId === tab.id);
+  const revert = async (): Promise<void> => {
+    await view.ask('patchSettings', { patch: { rules } });
+    if (timer && timer.origin !== 'rule') {
+      await view.ask('setTimer', { tabId: tab.id, intervalSec: timer.intervalSec });
+    }
+  };
+  const add = async (pattern: string): Promise<void> => {
+    if (!(await view.ask('neverRefresh', { pattern }))) return;
+    toast(t('toast_never', pattern), { label: t('undo'), run: () => void revert() });
+  };
+  const choice = (id: string, pattern: string, label: string): HTMLElement =>
     h(
       'button',
       {
         type: 'button',
-        class: 'link clip',
+        class: 'button small clip',
         id,
         title: pattern,
-        onclick: () =>
-          void view.ask('neverRefresh', { pattern }).then((ok) => ok && toast(t('toast_never', pattern))),
+        onclick: () => void add(pattern),
       },
       label,
     );
   return h(
     'p',
     { class: 'never muted' },
-    `${t('never_label')}:`,
-    site ? link('never-site', site, site) : null,
-    page && page !== site ? link('never-page', page, t('never_page')) : null,
+    t('never_label'),
+    site ? choice('never-site', site, site) : null,
+    page && page !== site ? choice('never-page', page, t('never_page')) : null,
   );
 }
 
@@ -264,7 +322,7 @@ function bulk(view: View): HTMLElement {
     n('internal') ? plural('n_internal', n('internal')) : '',
   ].filter(Boolean);
   const ids = new Set(tabs.map((x) => x.id));
-  const active = running(view).filter((x) => ids.has(x.tabId)).length;
+  const active = running(view).filter((x) => scope === null || ids.has(x.tabId)).length;
   return h(
     'div',
     { class: 'stack' },
@@ -301,7 +359,7 @@ function bulk(view: View): HTMLElement {
 }
 
 function list(view: View): HTMLElement {
-  const byId = new Map(view.tabs.map((x) => [x.id, x]));
+  const byId = new Map(view.everyTab.map((x) => [x.id, x]));
   const others = running(view)
     .filter((x) => x.tabId !== view.current?.id && byId.has(x.tabId))
     .sort((a, b) => a.dueAt - b.dueAt);

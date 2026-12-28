@@ -1,13 +1,28 @@
 import { folderName, planSave } from '../core/save-plan.ts';
-import { isWebPage } from '../core/schedule.ts';
-import type { SavedSet, SaveRequest } from '../shared/messages.ts';
+import { AUDIO_QUIET_MS, isWebPage } from '../core/schedule.ts';
+import type { Settings, TabInfo } from '../core/types.ts';
+import type { SavedSet, SaveRequest, SaveResult } from '../shared/messages.ts';
 import { queryTabs, readSettings, readUndo, type UndoRecord } from '../shared/storage.ts';
-import { updateSettings } from './store.ts';
+import { readTabFact, updateSettings } from './store.ts';
 import { closeTabs, openTabs, reopenTabs } from './tabs.ts';
+import { askPage } from './typing.ts';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
 export const DEFAULT_FOLDER = 'Tab Tender';
+
+/** One at a time: two quick saves must not both create the folder, or mix up their undo. */
+let queue: Promise<unknown> = Promise.resolve();
+const inTurn =
+  <A extends unknown[], R>(work: (...args: A) => Promise<R>) =>
+  (...args: A): Promise<R> => {
+    const run = queue.then(() => work(...args));
+    queue = run.catch(() => undefined);
+    return run;
+  };
+export const save = inTurn(saveNow);
+export const closeWithUndo = inTurn(closeNow);
+export const undo = inTurn(undoNow);
 
 const getNode = (id: string): Promise<Node | null> =>
   chrome.bookmarks.get(id).then(
@@ -44,13 +59,13 @@ async function parentFolder(create: boolean): Promise<Node | null> {
   return folder;
 }
 
-export async function save(request: SaveRequest): Promise<{ saved: number; closed: number; folder: string }> {
+async function saveNow(request: SaveRequest): Promise<SaveResult> {
   const settings = await readSettings();
   const tabs = await queryTabs(request.scope === null ? {} : { windowId: request.scope });
   const title = request.name.trim() || folderName(new Date());
   const options = { ...settings.save, unticked: request.unticked };
-  if (!planSave(tabs, options, settings.cleaning).entries.length)
-    return { saved: 0, closed: 0, folder: title };
+  const nothing = { saved: 0, closed: 0, kept: 0, present: 0, folder: title };
+  if (!planSave(tabs, options, settings.cleaning).entries.length) return nothing;
 
   const parent = await parentFolder(true);
   const siblings = await chrome.bookmarks.getChildren(parent.id);
@@ -74,36 +89,61 @@ export async function save(request: SaveRequest): Promise<{ saved: number; close
   }
 
   // A second copy of a saved page counts as saved. Pinned tabs always stay open.
-  const done = new Set([
-    ...plan.entries.map((e) => e.tabId),
-    ...plan.skipped.filter((s) => s.reason === 'duplicate').map((s) => s.tabId),
-  ]);
-  const closed = settings.save.closeAfter
-    ? await closeTabs(tabs.filter((t) => done.has(t.id) && !t.pinned))
-    : [];
-  await rememberUndo({
-    kind: 'save',
-    count: bookmarkIds.length,
-    folderId: existing ? null : folder.id,
-    bookmarkIds,
-    closed,
-  });
-  return { saved: bookmarkIds.length, closed: closed.length, folder: title };
+  const twins = plan.skipped.filter((s) => s.reason === 'duplicate').map((s) => s.tabId);
+  const done = new Set([...plan.entries.map((e) => e.tabId), ...twins]);
+  const { free, kept } = settings.save.closeAfter
+    ? await spareBusy(
+        tabs.filter((t) => done.has(t.id) && !t.pinned),
+        settings,
+      )
+    : { free: [], kept: 0 };
+  const closed = await closeTabs(free);
+  // If nothing happened, the previous action can still be undone.
+  if (bookmarkIds.length || closed.length) {
+    await rememberUndo({
+      kind: 'save',
+      count: bookmarkIds.length,
+      folderId: existing ? null : folder.id,
+      bookmarkIds,
+      closed,
+    });
+  }
+  return { saved: bookmarkIds.length, closed: closed.length, kept, present: twins.length, folder: title };
 }
 
-export async function closeWithUndo(tabIds: readonly number[]): Promise<number> {
+/** Undo brings back a page, but not a call or a half-written text. Such tabs stay open. */
+async function spareBusy(
+  tabs: readonly TabInfo[],
+  settings: Settings,
+): Promise<{ free: TabInfo[]; kept: number }> {
+  const busy = await Promise.all(
+    tabs.map(async (tab) => {
+      const heard = await readTabFact('audible', tab.id);
+      if (tab.audible || (typeof heard === 'number' && Date.now() - heard < AUDIO_QUIET_MS)) return true;
+      if (!settings.guards.typing || tab.discarded) return false;
+      const page = await askPage(tab.id);
+      return page.typing || page.video;
+    }),
+  );
+  const free = tabs.filter((_, i) => !busy[i]);
+  return { free, kept: tabs.length - free.length };
+}
+
+async function closeNow(tabIds: readonly number[]): Promise<{ closed: number; kept: number }> {
   const wanted = new Set(tabIds);
-  const closed = await closeTabs((await queryTabs({})).filter((t) => wanted.has(t.id)));
+  const tabs = (await queryTabs({})).filter((t) => wanted.has(t.id));
+  const { free, kept } = await spareBusy(tabs, await readSettings());
+  const closed = await closeTabs(free);
   if (closed.length) {
     await rememberUndo({ kind: 'close', count: closed.length, folderId: null, bookmarkIds: [], closed });
   }
-  return closed.length;
+  return { closed: closed.length, kept };
 }
 
 const rememberUndo = (record: Omit<UndoRecord, 'at'>): Promise<void> =>
   chrome.storage.session.set({ undo: { ...record, at: Date.now() } satisfies UndoRecord });
 
-export async function undo(): Promise<number> {
+async function undoNow(): Promise<number> {
   const record = await readUndo();
   if (!record) return 0;
   await chrome.storage.session.remove('undo');
@@ -119,11 +159,11 @@ async function removeSaved(bookmarkIds: readonly string[], folderId: string | nu
   if (folderId) await chrome.bookmarks.remove(folderId).catch(() => undefined);
 }
 
-export async function listSets(): Promise<SavedSet[]> {
+export async function listSets(): Promise<{ folder: string | null; sets: SavedSet[] }> {
   const parent = await parentFolder(false);
-  if (!parent) return [];
+  if (!parent) return { folder: null, sets: [] };
   const [tree] = await chrome.bookmarks.getSubTree(parent.id);
-  return (tree?.children ?? [])
+  const sets = (tree?.children ?? [])
     .filter((n) => !n.url)
     .map((n) => ({
       id: n.id,
@@ -133,6 +173,7 @@ export async function listSets(): Promise<SavedSet[]> {
     }))
     .filter((s) => s.count > 0)
     .sort((a, b) => b.dateAdded - a.dateAdded);
+  return { folder: parent.title, sets };
 }
 
 export async function openSet(

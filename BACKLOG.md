@@ -18,6 +18,7 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Stop after a number of refreshes, or when a text appears.
 - Apply "all tabs" to tabs opened later, without writing a rule.
 - Private windows, with timers kept only in memory (D14).
+- Notice text typed before the timer was set in every rich editor, not only the one used last.
 - Pages that were the result of a sent form make the browser ask before reloading. Detect them and hold.
 
 ## Saving and tidying
@@ -36,4 +37,5 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Sync settings and rules between browsers with `storage.sync`.
 - Update the tracker list separately from the extension. This would be its first network request, so it must be optional.
 - Upload new versions to the stores from the release workflow.
-- A Firefox test for the typing safeguard and for a browser restart.
+- A Firefox test for the typing safeguard, for a browser restart and for spared tabs.
+- Fill in the store permission forms and test the upgrade from an installed older version.

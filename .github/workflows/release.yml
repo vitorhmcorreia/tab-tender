@@ -7,7 +7,14 @@ permissions:
   contents: write
 
 jobs:
+  # The same checks as every push, in both browsers. Nothing is published if one fails.
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,7 +24,6 @@ jobs:
       - name: The tag must match package.json
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
       - run: npm ci
-      - run: npm run check
       - run: npm run package
       - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:

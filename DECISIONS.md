@@ -89,7 +89,7 @@ Considered: running a script in the current page (fails on browser pages and in 
 ## D12. Website access is optional, and only for the typing safeguard (2026-12-28)
 
 Noticing unsent text requires a script in the page. Everything else works without it, so it is off until the user turns
-it on and grants access. The script goes only into tabs with a timer, answers yes or no, and never passes on the text.
+it on and grants access. The script goes only into tabs with a timer or about to be closed (D24), answers yes or no, and never passes on the text.
 
 It compares each field with its content before the user typed. Comparing with the page's `defaultValue` seems simpler, but
 React and similar libraries keep that in step with what is typed, so changes would go unnoticed.
@@ -136,3 +136,48 @@ assigned. Ctrl+Shift combinations were avoided because browsers and web apps use
 ## D20. Readable packages (2026-12-28)
 
 The packages are bundled but not minified. They are about 200 KB, and anyone can read what runs in their browser.
+
+## D21. A tab still counts as viewed for 30 seconds after you leave it (2026-12-28)
+
+An overdue refresh used to happen the moment the user left the tab. Leaving a half-filled form to copy something from
+another tab is common, and coming back to an empty form is the worst thing this extension could do. 30 seconds covers a
+short trip and hardly delays anything else.
+
+Considered: refreshing at once (the first draft); a setting (one more thing to understand, for little).
+
+## D22. "Away from the computer" is a separate choice, off by default (2026-12-28)
+
+A locked screen holds refreshes by default. Ten minutes without keyboard or mouse can also mean that somebody is watching
+a wall display, so it doesn't. Firefox reports only "idle", never "locked", so the locked option isn't shown there: a
+switch that does nothing is worse than none.
+
+Considered: treating idle as locked in Firefox (would stop dashboards without explanation).
+
+## D23. Silent video counts as playing, if we may look (2026-12-28)
+
+The browser tells extensions about sound but not about video. With page access the page can be asked. Muted looping video
+is ignored, because it is almost always decoration and would hold the refresh forever.
+
+## D24. Closing spares tabs that are busy (2026-12-28)
+
+Undo brings back a page, but not a call or half-written text. "Close tabs once saved" and "Close duplicates" leave such
+tabs open and say how many. With the typing safeguard on, this means running its script in tabs without a timer, only at
+that moment; the privacy policy says so. A duplicate with a timer is also kept, unless the remaining copy has one.
+
+## D25. The popup offers the typing safeguard when a timer starts (2026-12-28)
+
+It is the only protection that is off at first, because it needs a permission. Hidden in the settings, nobody would find
+it before losing text. The popup asks once, where it matters, and "Not now" is remembered. The permission question can
+close the popup, so the background switches the safeguard on when the permission arrives.
+
+Considered: asking at installation (a request for all websites with no context is a reason to uninstall).
+
+## D26. Shop and network rules apply only to their public sites (2026-12-28)
+
+`ref` and `tag` are trackers on `www.amazon.com` and real parameters on `console.aws.amazon.com`. Rules with such generic
+names now list the subdomains they apply to. Missing a tracker is harmless; breaking a link, or closing a tab as a false
+duplicate, is not.
+
+## D27. A release runs every test first (2026-12-28)
+
+The release workflow calls the CI workflow, both browsers included, and publishes only if all of it passes.

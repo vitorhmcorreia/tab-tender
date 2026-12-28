@@ -15,6 +15,13 @@ describe('patterns', () => {
     ['example.com/docs', 'https://example.com/docs#top', true],
     ['example.com/docs', 'https://example.com/docs-old', false],
     ['example.com/docs/', 'https://example.com/docs/a', true],
+    ['example.com/docs/', 'https://example.com/docs', true],
+    ['example.com/docs/', 'https://example.com/docs-old', false],
+    ['example.com/*/', 'https://example.com/a', false],
+    ['example.com/café', 'https://example.com/caf%C3%A9', true],
+    ['example.com/caf%c3%a9', 'https://example.com/caf%C3%A9/menu', true],
+    ['example.com/#/inbox', 'https://example.com/#/inbox/7', true],
+    ['example.com/#/inbox', 'https://example.com/#/sent', false],
     ['example.com/*/edit', 'https://example.com/wiki/page/edit', true],
     ['example.com/*/edit', 'https://example.com/edit', false],
     ['example.com/Docs', 'https://example.com/docs', false],
@@ -60,11 +67,15 @@ it('suggests patterns that match the page they came from', () => {
     'https://example.com/',
     'http://localhost:3000/x',
     'https://example.com/a*b',
+    'https://example.com/caf%C3%A9/',
+    'https://example.com/#/inbox',
+    'https://example.com/#top',
     'file:///home/me/a%20b.html',
   ]) {
     expect(matchesUrl(sitePattern(url)!, url), url).toBe(true);
     expect(matchesUrl(pagePattern(url)!, url), url).toBe(true);
   }
   expect(sitePattern('https://www.example.com/a')).toBe('example.com');
+  expect(pagePattern('https://example.com/#/inbox')).toBe('example.com/#/inbox');
   expect(sitePattern('chrome://settings')).toBeNull();
 });

@@ -2,7 +2,7 @@ import type { Settings, TabInfo, TimerState } from '../core/types.ts';
 import { plural, t } from '../shared/i18n.ts';
 import { call, type Api } from '../shared/messages.ts';
 import {
-  queryTabs,
+  queryAllTabs,
   readLastInterval,
   readSettings,
   readState,
@@ -18,7 +18,10 @@ import { findDuplicates } from '../core/duplicates.ts';
 export interface View {
   settings: Settings;
   state: TimerState;
+  /** Tabs in ordinary windows. */
   tabs: TabInfo[];
+  /** Also those in app and pop-up windows, where a rule can have started a timer. */
+  everyTab: TabInfo[];
   current: TabInfo | null;
   windowId: number;
   lastInterval: number | null;
@@ -41,20 +44,24 @@ let view: View;
 async function load(): Promise<void> {
   // `?tab=` lets the tests and the screenshot script open the popup as an ordinary page.
   const forced = Number(new URLSearchParams(location.search).get('tab')) || null;
-  const [settings, state, tabs, active, lastInterval] = await Promise.all([
+  const [settings, state, all, normal, active, lastInterval] = await Promise.all([
     readSettings(),
     readState(),
-    queryTabs({}),
+    queryAllTabs(),
+    chrome.windows.getAll({ windowTypes: ['normal'] }),
     forced
       ? chrome.tabs.get(forced).catch(() => undefined)
       : chrome.tabs.query({ active: true, currentWindow: true }).then(([x]) => x),
     readLastInterval(),
   ]);
   const current = active ? toTabInfo(active) : null;
+  const everyTab = all.filter((x) => !x.url.startsWith(`${location.origin}/popup.html`));
+  const ordinary = new Set(normal.map((w) => w.id));
   view = {
     settings,
     state,
-    tabs: tabs.filter((x) => !x.url.startsWith(location.origin + '/popup.html')),
+    tabs: everyTab.filter((x) => ordinary.has(x.windowId)),
+    everyTab,
     current,
     windowId: current?.windowId ?? chrome.windows.WINDOW_ID_CURRENT,
     lastInterval,
@@ -109,10 +116,11 @@ function draw(): void {
     ),
   );
 
+  const timed = new Set(view.state.timers.filter((x) => !x.stopped).map((x) => x.tabId));
   const counts: Record<PanelName, number> = {
-    refresh: view.state.timers.filter((x) => !x.stopped).length,
+    refresh: timed.size,
     save: 0,
-    tidy: findDuplicates(view.tabs, view.settings.cleaning).reduce((n, g) => n + g.close.length, 0),
+    tidy: findDuplicates(view.tabs, view.settings.cleaning, timed).reduce((n, g) => n + g.close.length, 0),
   };
   render(
     document.getElementById('tabs')!,
@@ -163,7 +171,7 @@ const fingerprint = (): string =>
     view.settings,
     view.state,
     view.current,
-    view.tabs.map((x) => ({ ...x, lastAccessed: 0 })),
+    view.everyTab.map((x) => ({ ...x, lastAccessed: 0 })),
   ]);
 
 /**

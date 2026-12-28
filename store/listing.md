@@ -17,7 +17,7 @@ in this folder, made by `npm run screenshots`.
 > • One tab, a whole window or all tabs, every 5, 10, 15 or 30 minutes, or any interval from 30 seconds
 > • Skip pinned tabs, and pages or sites you choose
 > • Rules that apply by themselves, such as "refresh this dashboard every 5 minutes"
-> • Waits while you're viewing the tab, during sound or calls, with the screen locked or without a connection
+> • Waits while you're viewing the tab, during sound or calls, with the screen locked (not in Firefox) or without a connection
 > • Optional: waits while a page has text you haven't sent
 >
 > SAVE TO FAVORITES
@@ -42,9 +42,9 @@ in this folder, made by `npm run screenshots`.
 | `storage` | Keep settings and running timers on the device. |
 | `contextMenus` | Entries to start a timer, save tabs and copy clean links. |
 | `clipboardWrite`, `offscreen` | Copy a clean link after a keyboard shortcut or menu click. |
-| `idle` | Hold refreshes while the screen is locked. |
+| `idle` | Hold refreshes while the screen is locked or, if chosen, nobody is at the computer. |
 | `favicon` | Show site icons in the popup from the browser's own cache. |
-| `scripting` and optional website access | Only if the user turns on the safeguard for unsent text: checks whether a field was changed in tabs that have a timer. Returns yes or no. |
+| `scripting` and optional website access | Only if the user turns on the safeguard for unsent text: checks whether a field was changed or a video is playing, in tabs that have a timer or that the user asks to close. Returns yes or no. |
 
 **Data use:** none collected. **Remote code:** none. **Privacy policy:**
 https://github.com/vitorhmcorreia/tab-tender/blob/main/PRIVACY.md

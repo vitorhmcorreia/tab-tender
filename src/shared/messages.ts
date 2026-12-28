@@ -9,6 +9,16 @@ export interface SaveRequest {
   unticked: number[];
 }
 
+export interface SaveResult {
+  saved: number;
+  closed: number;
+  /** Tabs that should have closed but are playing or hold unsent text. */
+  kept: number;
+  /** Tabs left out because the folder already has them. */
+  present: number;
+  folder: string;
+}
+
 export interface SavedSet {
   id: string;
   title: string;
@@ -25,6 +35,7 @@ export interface Api {
   setTimer(arg: { tabId: number; intervalSec: number }): void;
   stopTimer(arg: { tabId: number }): void;
   setEvenWhenViewing(arg: { tabId: number; value: boolean }): void;
+  resumeRule(arg: { tabId: number }): void;
   refreshNow(arg: { tabId: number }): void;
   setAll(arg: { scope: Scope; intervalSec: number }): { count: number };
   stopAll(arg: { scope: Scope }): { count: number };
@@ -34,10 +45,10 @@ export interface Api {
   patchSettings(arg: { patch: SettingsPatch }): void;
   importSettings(arg: { text: string }): { ok: boolean };
   resetSettings(arg: Record<string, never>): void;
-  save(arg: SaveRequest): { saved: number; closed: number; folder: string };
-  listSets(arg: Record<string, never>): SavedSet[];
+  save(arg: SaveRequest): SaveResult;
+  listSets(arg: Record<string, never>): { folder: string | null; sets: SavedSet[] };
   openSet(arg: { id: string; newWindow: boolean; windowId: number }): { opened: number; failed: number };
-  closeTabs(arg: { tabIds: number[] }): { closed: number };
+  closeTabs(arg: { tabIds: number[] }): { closed: number; kept: number };
   undo(arg: Record<string, never>): { restored: number };
 }
 

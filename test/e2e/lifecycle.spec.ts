@@ -1,12 +1,18 @@
 import path from 'node:path';
 import { chromium, type BrowserContext, type Worker } from '@playwright/test';
-import { expect, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
+import { expect, forgetLeaving, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
 
-test('a due timer wakes the background after the browser stopped it', async ({ context, site, popup }) => {
+test('a due timer wakes the background after the browser stopped it', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
   const tab = await open(context, site.url('/a'));
   const ui = await popup(tab);
   await ui.getByRole('button', { name: '5m', exact: true }).click();
   await expect(ui.locator('.countdown')).toBeVisible();
+  await forgetLeaving(worker);
   await ui.evaluate(async () => {
     const { state } = await chrome.storage.local.get<{ state: { timers: { dueAt: number }[] } }>('state');
     state.timers[0]!.dueAt = Date.now() + 1500;
@@ -68,8 +74,8 @@ test('timers survive a browser restart', async ({ site }, info) => {
   const after = await tabId(worker, site.url('/a'));
   expect(await state(worker)).toMatchObject({ timers: [{ tabId: after, intervalSec: 300 }], orphans: [] });
   expect(after).not.toBe(before);
-  await makeDue(worker);
   await context.newPage();
+  await makeDue(worker);
   await expect.poll(() => site.hits('/a')).toBe(3);
   await context.close();
 });

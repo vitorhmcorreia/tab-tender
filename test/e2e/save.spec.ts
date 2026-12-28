@@ -1,5 +1,5 @@
 import type { Worker } from '@playwright/test';
-import { expect, open, test } from './fixtures.ts';
+import { api, expect, open, setSettings, test } from './fixtures.ts';
 
 const folder = (worker: Worker): Promise<{ title: string; urls: string[] }[]> =>
   worker.evaluate(async () => {
@@ -39,7 +39,8 @@ test('saving again under the same name only adds what is new', async ({ context,
   await expect(ui.getByText('Saved 1 tab to')).toBeVisible();
   await open(context, site.url('/b'));
   await ui.getByLabel('Folder name').fill('Research');
-  await ui.getByRole('button', { name: /^Save 2 tabs/ }).click();
+  // The preview knows what the folder already holds.
+  await ui.getByRole('button', { name: /^Save 1 tab/ }).click();
   await expect
     .poll(() => folder(worker))
     .toEqual([{ title: 'Research', urls: [site.url('/a'), site.url('/b')] }]);
@@ -105,4 +106,35 @@ test('copies clean links as Markdown', async ({ context, site, popup }) => {
   await ui.getByRole('button', { name: 'Copy 1 link' }).click();
   await expect(ui.getByText('Copied 1 link')).toBeVisible();
   expect(await ui.evaluate(() => navigator.clipboard.readText())).toBe(`[Page /a](${site.url('/a')})`);
+});
+
+test('two quick saves make one folder, and the second keeps the first undo', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  const save = { scope: null, name: 'S', unticked: [] };
+  await Promise.all([api(ui, 'save', save), api(ui, 'save', save)]);
+  expect(await folder(worker)).toEqual([{ title: 'S', urls: [site.url('/a')] }]);
+  await api(ui, 'undo');
+  expect(await folder(worker)).toEqual([]);
+});
+
+test('says what it closed when everything was saved already', async ({ context, worker, site, popup }) => {
+  await setSettings(worker, (s) => (s.save.closeAfter = false));
+  const ui = await popup(await open(context, site.url('/a')));
+  await ui.getByRole('tab', { name: 'Save' }).click();
+  await ui.getByLabel('Folder name').fill('S');
+  await ui.getByRole('button', { name: /^Save 1 tab/ }).click();
+  await expect(ui.getByText('Saved 1 tab to')).toBeVisible();
+  await ui.getByLabel('Folder name').fill('S');
+  await expect(ui.getByRole('button', { name: 'Nothing to save' })).toBeDisabled();
+  await api(ui, 'patchSettings', { patch: { save: { closeAfter: true } } });
+  expect(await api(ui, 'save', { scope: null, name: 'S', unticked: [] })).toMatchObject({
+    value: { saved: 0, closed: 1, present: 1 },
+  });
+  await api(ui, 'undo');
+  await expect.poll(() => context.pages().filter((p) => p.url() === site.url('/a')).length).toBe(1);
 });

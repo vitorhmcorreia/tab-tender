@@ -1,4 +1,4 @@
-import { expect, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
+import { api, expect, forgetLeaving, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
 
 const reasons = async (worker: Parameters<typeof state>[0]): Promise<(string | null)[]> =>
   (await state(worker)).timers.map((t) => t.hold?.reason ?? null);
@@ -16,7 +16,7 @@ test('a timer refreshes a background tab and starts over', async ({ context, wor
   expect(timer!.lastRefreshAt).not.toBeNull();
 });
 
-test('a tab being viewed waits, then refreshes as soon as it is left', async ({
+test('a tab being viewed waits, also for a moment after it is left', async ({
   context,
   worker,
   site,
@@ -36,7 +36,15 @@ test('a tab being viewed waits, then refreshes as soon as it is left', async ({
     .toEqual(amber);
   expect(site.hits('/a')).toBe(1);
 
+  const recheckIn = async (): Promise<number> =>
+    (await state(worker)).timers[0]!.hold!.recheckAt - Date.now();
+  expect(await recheckIn()).toBeGreaterThan(60_000);
   await ui.bringToFront();
+  await expect.poll(recheckIn).toBeLessThanOrEqual(30_000);
+  expect(await reasons(worker)).toEqual(['viewing']);
+  expect(site.hits('/a')).toBe(1);
+  await forgetLeaving(worker);
+  await makeDue(worker);
   await expect.poll(() => site.hits('/a')).toBe(2);
   expect(await reasons(worker)).toEqual([null]);
 });
@@ -96,7 +104,7 @@ test('rules start and stop with the address, and "never" ends a running timer', 
   const ui = await popup(tab);
   await ui.getByRole('button', { name: '5m', exact: true }).click();
   await expect(ui.locator('.countdown')).toBeVisible();
-  await ui.getByRole('button', { name: 'this page' }).click();
+  await ui.getByRole('button', { name: 'This page' }).click();
   await expect(ui.getByText('Never refreshed, because of the rule')).toBeVisible();
   expect((await state(worker)).timers).toEqual([]);
 });
@@ -137,4 +145,98 @@ test('refuses intervals it cannot keep', async ({ context, site, popup }) => {
   await ui.getByLabel('Other interval').fill('45s');
   await ui.keyboard.press('Enter');
   await expect(ui.locator('.countdown')).toHaveText(/^0:4\d$/);
+});
+
+test('sound and a lost connection hold a refresh', async ({ context, worker, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  const ui = await popup(tab);
+  await ui.getByRole('button', { name: '5m', exact: true }).click();
+  const id = await tabId(worker, site.url('/a'));
+  await worker.evaluate((x) => chrome.storage.session.set({ audible: { [x]: Date.now() } }), id);
+  await makeDue(worker);
+  await expect.poll(() => reasons(worker)).toEqual(['audio']);
+
+  await worker.evaluate(async () => {
+    await chrome.storage.session.remove('audible');
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+  });
+  await worker.evaluate(() => globalThis.dispatchEvent(new Event('online')));
+  await expect.poll(() => reasons(worker)).toEqual(['offline']);
+  expect(site.hits('/a')).toBe(1);
+
+  await worker.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    globalThis.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(() => site.hits('/a')).toBe(2);
+});
+
+test('changing the interval of a held rule does not keep the background busy', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  const rule = { id: 'r', pattern: '127.0.0.1/a', action: 'refresh', intervalSec: 60, enabled: true };
+  await api(ui, 'patchSettings', { patch: { rules: [rule] } });
+  const id = await tabId(worker, site.url('/a'));
+  await worker.evaluate((x) => chrome.storage.session.set({ audible: { [x]: Date.now() } }), id);
+  await makeDue(worker);
+  await expect.poll(() => reasons(worker)).toEqual(['audio']);
+  // The time to look again has come.
+  await worker.evaluate(async () => {
+    const { state } = await chrome.storage.local.get<{ state: { timers: { hold: object }[] } }>('state');
+    Object.assign(state.timers[0]!.hold, { recheckAt: Date.now() - 1 });
+    await chrome.storage.local.set({ state });
+  });
+  await api(ui, 'patchSettings', { patch: { rules: [{ ...rule, intervalSec: 3600 }] } });
+  expect(await reasons(worker)).toEqual([null]);
+  const alarms = await worker.evaluate(async () => {
+    let count = 0;
+    const create = chrome.alarms.create.bind(chrome.alarms) as (...args: unknown[]) => Promise<void>;
+    Object.assign(chrome.alarms, { create: (...args: unknown[]) => (count++, create(...args)) });
+    await new Promise((r) => setTimeout(r, 1500));
+    return count;
+  });
+  expect(alarms).toBeLessThan(3);
+});
+
+test('a timer set during a pause gets its own interval, not the pause too', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await api(ui, 'setPaused', { paused: true });
+  await worker.evaluate(async () => {
+    const { state } = await chrome.storage.local.get<{ state: object }>('state');
+    await chrome.storage.local.set({ state: { ...state, pausedAt: Date.now() - 7_200_000 } });
+  });
+  await ui.getByRole('button', { name: '5m', exact: true }).click();
+  await expect(ui.locator('.countdown')).toHaveText('5:00');
+  await ui.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(ui.locator('.countdown')).toHaveText(/^(5:00|4:5\d)$/);
+});
+
+test('a rule stopped in one tab can be started again', async ({ context, worker, site, popup }) => {
+  await setSettings(worker, (s) =>
+    s.rules.push({ id: 'r', pattern: '127.0.0.1/auto', action: 'refresh', intervalSec: 60, enabled: true }),
+  );
+  const ui = await popup(await open(context, site.url('/auto')));
+  await ui.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(ui.getByText('Stopped in this tab. The rule 127.0.0.1/auto still covers it.')).toBeVisible();
+  await ui.getByRole('button', { name: 'Start again' }).click();
+  await expect(ui.locator('.countdown')).toBeVisible();
+});
+
+test('"never refresh" can be undone, timer included', async ({ context, worker, site, popup }) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await ui.getByRole('button', { name: '5m', exact: true }).click();
+  await ui.getByRole('button', { name: 'This page' }).click();
+  await expect(ui.getByText('Never refreshed, because of the rule')).toBeVisible();
+  await ui.getByRole('button', { name: 'Undo' }).click();
+  await expect(ui.locator('.countdown')).toBeVisible();
+  expect((await state(worker)).timers).toMatchObject([{ origin: 'tab', intervalSec: 300 }]);
 });

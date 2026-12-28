@@ -35,6 +35,8 @@ test('settings: rules can be added, checked and removed', async ({ context, work
   await expect(page.locator('ol.rules li')).toHaveCount(1);
   await page.getByRole('button', { name: 'Delete the rule for 127.0.0.1' }).click();
   await expect(page.getByText('No rules yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('ol.rules li')).toHaveCount(1);
 });
 
 test('settings: shows what cleaning would remove', async ({ context, worker }) => {

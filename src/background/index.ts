@@ -1,10 +1,12 @@
 import { importSettings, normalizeSettings } from '../core/settings.ts';
 import type { Settings } from '../core/types.ts';
 import { serve, type SettingsPatch, type TypingReport } from '../shared/messages.ts';
-import { queryAllTabs, readSettings, readState, toTabInfo } from '../shared/storage.ts';
+import { readSettings, readState, toTabInfo } from '../shared/storage.ts';
 import { copyLink, neverRefresh, saveWindow, toggleTimer } from './actions.ts';
 import { paintBadges } from './badge.ts';
 import { closeWithUndo, listSets, openSet, save, undo } from './bookmarks.ts';
+import { PAGE_ACCESS } from '../shared/page-access.ts';
+import { noteAttention } from './attention.ts';
 import { ALARM, arm, tick } from './engine.ts';
 import { buildMenus, onMenuClick } from './menus.ts';
 import { updateSettings, writeTabFact } from './store.ts';
@@ -17,12 +19,13 @@ import {
   setAll,
   setEvenWhenViewing,
   setPaused,
+  resumeRule,
   setTimer,
   stopTimers,
   syncAll,
   syncTab,
 } from './timers.ts';
-import { PAGE_ACCESS, watchTyping } from './typing.ts';
+import { watchTyping } from './typing.ts';
 
 /*
  * Entry point. The browser starts this script for an event and stops it when idle, so
@@ -33,10 +36,12 @@ import { PAGE_ACCESS, watchTyping } from './typing.ts';
 const ready: Promise<void> = (async () => {
   const { startedAt } = await chrome.storage.session.get('startedAt');
   if (startedAt === undefined) {
-    await chrome.storage.session.set({ startedAt: Date.now() });
     await restore();
+    // Last: if the browser stops us halfway, the next start does it again.
+    await chrome.storage.session.set({ startedAt: Date.now() });
   }
   await arm();
+  await noteAttention();
 })();
 
 /** Wraps a listener: waits for `ready`, and logs a failure instead of losing it. */
@@ -52,8 +57,12 @@ chrome.runtime.onStartup.addListener(on(buildMenus));
 
 // Each of these can end a hold: the user left the tab, came back, or the network returned.
 const recheckHeld = on(async () => ((await hasHeld()) ? tick() : undefined));
-chrome.tabs.onActivated.addListener(recheckHeld);
-chrome.windows.onFocusChanged.addListener(recheckHeld);
+const attentionMoved = on(async () => {
+  await noteAttention();
+  if (await hasHeld()) await tick();
+});
+chrome.tabs.onActivated.addListener(attentionMoved);
+chrome.windows.onFocusChanged.addListener(attentionMoved);
 chrome.idle.onStateChanged.addListener(recheckHeld);
 globalThis.addEventListener('online', recheckHeld);
 
@@ -72,7 +81,8 @@ chrome.tabs.onUpdated.addListener(
       await syncTab(tab);
       const [settings, state] = await Promise.all([readSettings(), readState()]);
       const timer = state.timers.find((t) => t.tabId === tabId);
-      if (timer && settings.guards.typing && info.status !== undefined) await watchTyping(tabId, false);
+      // After a page load, text already in a field was put there by the page or the browser.
+      if (timer && settings.guards.typing) await watchTyping(tabId, info.status === undefined);
       if (timer?.hold) await tick();
     }
   }),
@@ -96,6 +106,13 @@ chrome.commands.onCommand.addListener(
 );
 chrome.contextMenus.onClicked.addListener(on(onMenuClick));
 
+// Asking for access closes the popup in some browsers, so the answer is noticed here.
+chrome.permissions.onAdded.addListener(
+  on(async () => {
+    if (!(await chrome.permissions.contains(PAGE_ACCESS))) return;
+    await applySettings((s) => ({ ...s, guards: { ...s.guards, typing: true } }));
+  }),
+);
 // If page access is taken away, the switch must not keep claiming protection.
 chrome.permissions.onRemoved.addListener(
   on(async () => {
@@ -119,10 +136,9 @@ async function applySettings(change: (settings: Settings) => Settings): Promise<
   const { before, after } = await updateSettings(change);
   await syncAll(after, before);
   if (String(before.refresh.presetsSec) !== String(after.refresh.presetsSec)) await buildMenus();
-  if (after.guards.typing && !before.guards.typing) {
-    const { timers } = await readState();
-    const asleep = new Set((await queryAllTabs()).filter((t) => t.discarded).map((t) => t.id));
-    await Promise.all(timers.filter((t) => !asleep.has(t.tabId)).map((t) => watchTyping(t.tabId, true)));
+  // However the safeguard was turned off, the access it needed is given back.
+  if (before.guards.typing && !after.guards.typing) {
+    await chrome.permissions.remove(PAGE_ACCESS).catch(() => false);
   }
   if (await hasHeld()) await tick();
 }
@@ -145,6 +161,7 @@ serve({
   setTimer: after((a) => setTimer(a.tabId, a.intervalSec)),
   stopTimer: after(async (a) => void (await stopTimers({ tabId: a.tabId }))),
   setEvenWhenViewing: after((a) => setEvenWhenViewing(a.tabId, a.value)),
+  resumeRule: after((a) => resumeRule(a.tabId)),
   refreshNow: after((a) => refreshNow(a.tabId)),
   setAll: after(async (a) => ({ count: await setAll(a.scope, a.intervalSec) })),
   stopAll: after(async (a) => ({ count: await stopTimers({ windowId: a.scope }) })),
@@ -161,7 +178,7 @@ serve({
   save: after(save),
   listSets: after(listSets),
   openSet: after((a) => openSet(a.id, a)),
-  closeTabs: after(async (a) => ({ closed: await closeWithUndo(a.tabIds) })),
+  closeTabs: after((a) => closeWithUndo(a.tabIds)),
   undo: after(async () => ({ restored: await undo() })),
 });
 

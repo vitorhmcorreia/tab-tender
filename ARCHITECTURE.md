@@ -54,7 +54,8 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 
 | Key | Contents |
 | --- | --- |
-| `startedAt` | Its absence means this is the first run since the browser started |
+| `startedAt` | Set once timers are restored; its absence means that still has to happen |
+| `attention` | The tab being viewed, and when others were last left |
 | `audible`, `typing` | Per tab: when sound last started or stopped; whether there is unsent text |
 | `undo` | What the last save or close needs to be undone |
 
@@ -68,23 +69,24 @@ is the fallback.
 
 **A pass.** `tick()` takes the due timers, oldest first, and for each one:
 
-1. checks for a reason to hold (below);
+1. checks for a reason to hold (below), asking the page last because that is slowest;
 2. if there is one, records it with a time to look again, and moves on;
 3. otherwise stores the next `dueAt`, *then* reloads the tab. If the browser stops the background in between, one
    refresh is missed rather than repeated;
 4. waits half a second before the next reload, so many tabs don't load at the same moment.
 
-Calls to `tick()` during a pass cause one more pass, never two at once. Before writing, the engine checks that the user
+Calls to `tick()` during a pass cause one more pass, never two at once. If a timer is still overdue after a pass, the
+engine waits a second before trying again, and 30 seconds after an error, so a fault can never become a busy loop. Before writing, the engine checks that the user
 hasn't changed the timer in the meantime.
 
 **Holding.** A held refresh keeps its place and happens when the reason ends.
 
 | Reason | Ends when | Noticed by |
 | --- | --- | --- |
-| `viewing` | another tab or window gets the focus | tab and window events |
-| `audio` | two minutes without sound | check every 30 s |
+| `viewing` | 30 seconds after another tab or window gets the focus | tab and window events, noted in `attention.ts` |
+| `audio` | two minutes without sound; silent video stops (needs page access) | check every 30 s |
 | `typing` | the text is sent, cleared or restored | message from the page, check every 30 s |
-| `locked`, `offline` | unlock, network back | events, check every 60 s or 30 s |
+| `locked`, `idle`, `offline` | unlock, keyboard or mouse use, network back | events, check every 60 s or 30 s |
 | `unloaded`, `excluded`, `internal` | the tab shows a normal page again | tab events; the clock then starts over, because the page is fresh |
 
 **Which timer a tab has** is decided only by `resolveTimer()`, called whenever a tab or the settings change:
@@ -94,22 +96,32 @@ hasn't changed the timer in the meantime.
 3. then the first matching refresh rule (`rule`).
 
 Skipping pinned tabs applies to `all` and `rule`. Stopping a rule's timer in one tab sets `stopped`, so the rule doesn't
-start it again until that tab closes.
+start it again there. It lasts until the tab closes, another rule applies, or the user presses "Start again".
+
+**Watching for unsent text.** `guardTyping()` runs after every change to timers and makes sure each timed tab has the
+script, however it got its timer. Before a refresh the script is added again if it is missing, for example after an
+update, and then looks for text that is already there.
+
+**While paused** the clock stands still: `clock()` returns the moment of the pause, and everything set meanwhile counts
+from there. Resuming moves all timers by the length of the pause.
 
 **After a restart** tab ids are different. `reconcile()` gives each timer to a tab with the same address, at most one
 timer per tab. Timers without a tab wait as orphans, and for ten minutes a tab that appears with the right address gets
-its timer back.
+its timer back. Orphans are deleted after seven days, for which the same alarm is used.
 
 ## Saving, closing and undo
 
 `planSave()` works out what would be saved and why the rest is skipped. The popup's preview and the save itself both
-call it, so the preview can't be wrong about the outcome.
+call it with the same facts, including what the chosen folder already holds.
 
 Saves go into a folder inside the parent folder, which is remembered by id. If a folder with that name is already
 there, only pages it doesn't have are added. If creating a bookmark fails, those already created are removed.
 
-Each save or close stores one undo record. Undo removes only bookmarks this save created, removes the folder only if it
-is empty, and reopens closed tabs with their pin state, position and timer.
+Saves, closes and undo run one at a time, so two quick saves can't create the folder twice. Closing leaves out tabs that
+are playing or hold unsent text, and says so (D24).
+
+Each save or close that did something stores one undo record. Undo removes only bookmarks this save created, removes the
+folder only if it is empty, and reopens closed tabs with their pin state, position and timer.
 
 ## Link cleaning
 
@@ -134,8 +146,11 @@ to decide whether two tabs show the same page.
 | Command | What it covers |
 | --- | --- |
 | `npm test` | `core/` and the texts |
-| `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers, every hold that can be produced, rules, saving, undo, shortcuts, menus, the background being stopped, a browser restart |
+| `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers; holds for viewing, sound, no connection, typing and silent video; rules, saving, undo, shortcuts, menus, the background being stopped, a browser restart |
 | `npm run test:firefox` | The main paths in Firefox |
+
+The locked and away holds are covered by unit tests only, because a test can't lock the computer. Sound and the lost
+connection are simulated at the point where the browser reports them.
 
 To avoid waiting, the browser tests move a timer's `dueAt` into the past instead of changing the clock. The typing tests
 use a copy of the build with website access already granted, because a test can't click the browser's permission prompt.

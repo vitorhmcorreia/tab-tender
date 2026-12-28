@@ -4,6 +4,12 @@ import { matchesPattern, parsePattern } from './url-match.ts';
 
 /** Sound must have stopped for this long, so a pause in a call is not taken for its end. */
 export const AUDIO_QUIET_MS = 2 * 60_000;
+/** Leaving a tab for a moment, to copy something, is not the same as being done with it. */
+export const VIEWING_GRACE_MS = 30_000;
+/** Without keyboard or mouse use for this long, the user counts as away. */
+export const IDLE_AFTER_SEC = 10 * 60;
+/** How long a timer waits for a tab that doesn't come back. */
+export const ORPHAN_LIFE_MS = 7 * 24 * 3600_000;
 /** How long after a browser start a restored tab can get its timer back. */
 export const RESTORE_WINDOW_MS = 10 * 60_000;
 export const EMPTY_STATE: TimerState = { timers: [], orphans: [], pausedAt: null };
@@ -13,12 +19,16 @@ const RECHECK_MS: Record<HoldReason, number> = {
   offline: 30_000,
   typing: 30_000,
   locked: 60_000,
+  idle: 60_000,
   audio: 30_000,
   viewing: 5 * 60_000,
   excluded: 10 * 60_000,
   internal: 10 * 60_000,
   unloaded: 10 * 60_000,
 };
+
+/** While paused the clock stands still, so what is set meanwhile counts from the pause. */
+export const clock = (state: TimerState, now: number): number => state.pausedAt ?? now;
 
 export const isWebPage = (url: string): boolean => /^(https?|file):/i.test(url);
 
@@ -82,10 +92,13 @@ export function resolveTimer(
 ): Timer | undefined {
   const kept = current && { ...current, url: tab.url };
   // Mid-navigation a tab can briefly be about:blank. Don't lose its timer over that.
-  if (!isWebPage(tab.url)) return kept && kept.origin !== 'rule' ? kept : undefined;
-  if (kept?.stopped) return kept;
+  if (!isWebPage(tab.url)) return kept && (kept.origin !== 'rule' || kept.stopped) ? kept : undefined;
 
   const { never, refresh } = matchRules(settings.rules, tab.url);
+  if (kept?.stopped) {
+    // "Stop" was about that rule. Another rule, or another site, starts afresh.
+    return refresh && refresh.id === kept.ruleId ? kept : resolveTimer(tab, undefined, settings, now);
+  }
   const skipPinned = tab.pinned && settings.refresh.skipPinned;
   if (kept && kept.origin !== 'rule') {
     return kept.origin === 'all' && skipPinned ? undefined : kept;
@@ -97,6 +110,7 @@ export function resolveTimer(
     ...kept,
     ruleId: refresh.id,
     intervalSec: refresh.intervalSec,
+    hold: null,
     dueAt: (kept.lastRefreshAt ?? now) + refresh.intervalSec * 1000,
   };
 }
@@ -105,7 +119,10 @@ export interface HoldFacts {
   tab: TabInfo;
   online: boolean;
   locked: boolean;
-  windowFocused: boolean;
+  idle: boolean;
+  viewing: boolean;
+  /** When the user last left this tab, if that was recent. */
+  leftAt: number | null;
   lastAudibleAt: number | null;
   now: number;
 }
@@ -117,10 +134,13 @@ export function holdReason(timer: Timer, f: HoldFacts, settings: Settings): Hold
   if (matchRules(settings.rules, f.tab.url).never) return 'excluded';
   if (guards.offline && !f.online && !f.tab.url.startsWith('file:')) return 'offline';
   if (guards.locked && f.locked) return 'locked';
+  if (guards.idle && f.idle) return 'idle';
   // An unloaded tab loads fresh when opened. Waking a hundred of them to refresh them
   // would use the very memory the browser just saved. One chosen tab is different.
   if (f.tab.discarded && timer.origin !== 'tab') return 'unloaded';
-  if (guards.viewing && !timer.evenWhenViewing && f.tab.active && f.windowFocused) return 'viewing';
+  if (guards.viewing && !timer.evenWhenViewing) {
+    if (f.viewing || (f.leftAt !== null && f.now - f.leftAt < VIEWING_GRACE_MS)) return 'viewing';
+  }
   if (guards.audio) {
     const quietFor = f.lastAudibleAt === null ? Infinity : f.now - f.lastAudibleAt;
     if (f.tab.audible || quietFor < AUDIO_QUIET_MS) return 'audio';
@@ -128,9 +148,14 @@ export function holdReason(timer: Timer, f: HoldFacts, settings: Settings): Hold
   return null;
 }
 
-export function putOnHold(timer: Timer, reason: HoldReason, now: number): Timer {
+export function putOnHold(
+  timer: Timer,
+  reason: HoldReason,
+  now: number,
+  recheckAt = now + RECHECK_MS[reason],
+): Timer {
   const since = timer.hold?.reason === reason ? timer.hold.since : now;
-  return { ...timer, hold: { reason, since, recheckAt: now + RECHECK_MS[reason] } };
+  return { ...timer, hold: { reason, since, recheckAt } };
 }
 
 /** The next refresh counts from the actual one, so late refreshes never pile up. */
@@ -142,16 +167,20 @@ export function isDue(timer: Timer, now: number): boolean {
   return !timer.stopped && timer.dueAt <= now;
 }
 
-/** When the engine must wake up next, or `null` when nothing is running. */
+/** When the engine must wake up next, or `null` when there is nothing to wait for. */
 export function nextWake(state: TimerState): number | null {
-  if (state.pausedAt !== null) return null;
-  let next: number | null = null;
-  for (const t of state.timers) {
-    if (t.stopped) continue;
-    const at = t.hold ? t.hold.recheckAt : t.dueAt;
-    if (next === null || at < next) next = at;
+  let next = Infinity;
+  for (const o of state.orphans) next = Math.min(next, o.since + ORPHAN_LIFE_MS);
+  for (const t of state.pausedAt === null ? state.timers : []) {
+    if (!t.stopped) next = Math.min(next, Math.max(t.dueAt, t.hold?.recheckAt ?? 0));
   }
-  return next;
+  return next === Infinity ? null : next;
+}
+
+/** Forgets timers, and with them addresses, whose tab has been gone for too long. */
+export function dropOldOrphans(state: TimerState, now: number): TimerState {
+  const orphans = state.orphans.filter((o) => now - o.since < ORPHAN_LIFE_MS);
+  return orphans.length === state.orphans.length ? state : { ...state, orphans };
 }
 
 /** Shifts every timer by the length of the pause, so nothing is suddenly overdue. */
@@ -194,7 +223,7 @@ export function reconcile(state: TimerState, tabs: readonly TabInfo[], now: numb
       const tab = [...free.values()].find((t) => same(t.url, timer.url));
       if (!tab) return true;
       free.delete(tab.id);
-      timers.push(adopt(timer, tab, now));
+      timers.push(adopt(timer, tab, clock(state, now)));
       return false;
     });
   }

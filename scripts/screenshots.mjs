@@ -57,7 +57,7 @@ for (const scheme of ['light', 'dark']) {
       intervalSec,
       dueAt: Date.now() + left * 1000,
       hold: null,
-      evenWhenViewing: true,
+      evenWhenViewing: false,
       lastRefreshAt: null,
       stopped: false,
       ...extra,
@@ -91,6 +91,9 @@ for (const scheme of ['light', 'dark']) {
         ],
       },
     });
+    // The sample tabs were opened a second ago, which would count as just viewed.
+    const { attention } = await chrome.storage.session.get('attention');
+    await chrome.storage.session.set({ attention: { ...attention, left: {} } });
     await chrome.alarms.create('tick', { when: Date.now() + 50 });
     const folder = await chrome.bookmarks.create({ title: 'Tab Tender' });
     for (const [title, n] of [
@@ -111,12 +114,19 @@ for (const scheme of ['light', 'dark']) {
   const popup = await context.newPage();
   await popup.setViewportSize({ width: 392, height: 600 });
   await popup.goto(`${origin}/popup.html?tab=${id}`);
+  await popup.evaluate(() => localStorage.setItem('protect', 'no'));
+  await popup.reload();
   for (const name of ['refresh', 'save', 'tidy']) {
     await popup.locator(`#tab-${name}`).click();
     await popup.waitForTimeout(250);
     await popup.screenshot({ path: path.join(out, `popup-${name}-${scheme}.png`) });
   }
   await popup.setViewportSize({ width: 1120, height: 800 });
+  // Locked was only off so that the real computer's lock screen can't show up in the popup.
+  await worker.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, guards: {} } });
+  });
   await popup.goto(`${origin}/options.html`);
   await popup.waitForTimeout(250);
   await popup.screenshot({ path: path.join(out, `settings-${scheme}.png`), fullPage: true });

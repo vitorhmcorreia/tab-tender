@@ -2,7 +2,7 @@ import { folderName, planSave, type SaveEntry, type SkipReason } from '../core/s
 import type { TabInfo } from '../core/types.ts';
 import { plural, t } from '../shared/i18n.ts';
 import { call, type SavedSet } from '../shared/messages.ts';
-import { checkbox, favicon, h, iconButton, segmented, toast } from '../ui/dom.ts';
+import { checkbox, favicon, h, segmented, toast } from '../ui/dom.ts';
 import type { View } from './popup.ts';
 
 type From = 'window' | 'all';
@@ -15,6 +15,8 @@ const ui = {
   unticked: new Set<number>(),
   sets: null as SavedSet[] | null,
   folder: null as string | null,
+  /** Pages already in the saved set that has the chosen name. */
+  present: null as { id: string; urls: string[] } | null,
   confirming: '',
   opening: '',
   busy: false,
@@ -24,7 +26,12 @@ const defaultName = folderName(new Date());
 export function savePanel(view: View): (HTMLElement | null)[] {
   if (!ui.sets) void loadSets(view);
   const tabs = view.tabs.filter((x) => ui.from === 'all' || x.windowId === view.windowId);
-  const plan = planSave(tabs, { ...view.settings.save, unticked: [...ui.unticked] }, view.settings.cleaning);
+  const title = ui.name.trim() || defaultName;
+  const plan = planSave(
+    tabs,
+    { ...view.settings.save, unticked: [...ui.unticked], existing: presentIn(view, title) },
+    view.settings.cleaning,
+  );
   const count = plan.entries.length;
   const patch = (save: Partial<View['settings']['save']>): void =>
     void view.ask('patchSettings', { patch: { save } });
@@ -36,16 +43,29 @@ export function savePanel(view: View): (HTMLElement | null)[] {
     view.redraw();
     const done = await view.ask('save', {
       scope: ui.from === 'all' ? null : view.windowId,
-      name: ui.name.trim() || defaultName,
+      name: title,
       unticked: [...ui.unticked],
     });
     ui.busy = false;
     if (done) {
       ui.name = '';
       ui.unticked.clear();
+      ui.present = null;
       await loadSets(view);
-      if (done.saved) view.offerUndo(plural('toast_saved', done.saved, done.folder));
-      else toast(t('save_nothing'));
+      const text = [
+        done.saved
+          ? plural('toast_saved', done.saved, done.folder)
+          : done.present
+            ? t('save_present', done.folder)
+            : t('save_nothing'),
+        done.closed ? plural('toast_closed', done.closed) : '',
+        done.kept ? plural('toast_kept', done.kept) : '',
+      ]
+        .filter(Boolean)
+        .map((x) => x.replace(/\.?$/, '.'))
+        .join(' ');
+      if (done.saved || done.closed) view.offerUndo(text);
+      else toast(text);
     }
     view.redraw();
   };
@@ -80,6 +100,7 @@ export function savePanel(view: View): (HTMLElement | null)[] {
           maxlength: 200,
           oninput: (e: Event) => {
             ui.name = (e.target as HTMLInputElement).value;
+            view.redraw();
           },
         }),
         h(
@@ -168,16 +189,25 @@ function preview(
   );
 }
 
+/** What the folder already holds, so the preview says what will really be saved. */
+function presentIn(view: View, title: string): string[] {
+  const set = ui.sets?.find((x) => x.title === title);
+  if (!set) return [];
+  if (ui.present?.id === set.id) return ui.present.urls;
+  chrome.bookmarks.getChildren(set.id).then(
+    (nodes) => {
+      ui.present = { id: set.id, urls: nodes.flatMap((n) => n.url ?? []) };
+      view.redraw();
+    },
+    (error: unknown) => console.warn('[tab-tender]', error),
+  );
+  return [];
+}
+
 async function loadSets(view: View): Promise<void> {
   ui.sets = [];
   try {
-    const { parentFolderId } = view.settings.save;
-    const [sets, folder] = await Promise.all([
-      call('listSets', {}),
-      parentFolderId ? chrome.bookmarks.get(parentFolderId).catch(() => []) : [],
-    ]);
-    ui.sets = sets;
-    ui.folder = folder[0]?.title ?? null;
+    ({ sets: ui.sets, folder: ui.folder } = await call('listSets', {}));
   } catch (error) {
     console.error('[tab-tender]', error);
   }
@@ -239,17 +269,11 @@ function sets(view: View): HTMLElement {
                       t('open_confirm', set.count),
                     )
                   : [
-                      iconButton(
-                        `here-${set.id}`,
-                        'open',
-                        `${t('open_here')}: ${set.title}`,
-                        () => void open(set, false),
+                      openButton(`here-${set.id}`, t('open_here_short'), t('open_here'), set, () =>
+                        open(set, false),
                       ),
-                      iconButton(
-                        `new-${set.id}`,
-                        'window',
-                        `${t('open_new')}: ${set.title}`,
-                        () => void open(set, true),
+                      openButton(`new-${set.id}`, t('open_new_short'), t('open_new'), set, () =>
+                        open(set, true),
                       ),
                     ],
             );
@@ -258,6 +282,26 @@ function sets(view: View): HTMLElement {
       : h('p', { class: 'empty' }, t('sets_none')),
   );
 }
+
+const openButton = (
+  id: string,
+  label: string,
+  meaning: string,
+  set: SavedSet,
+  open: () => Promise<void>,
+): HTMLElement =>
+  h(
+    'button',
+    {
+      type: 'button',
+      class: 'button small',
+      id,
+      title: meaning,
+      'aria-label': `${meaning}: ${set.title}`,
+      onclick: () => void open(),
+    },
+    label,
+  );
 
 export function openSettings(section: string): void {
   void chrome.tabs

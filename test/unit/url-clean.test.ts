@@ -70,3 +70,16 @@ it('treats the same page as equal and different pages as different', () => {
   expect(pageKey('https://e.com/A')).not.toBe(pageKey('https://e.com/a'));
   expect(pageKey('https://e.com/#/inbox')).not.toBe(pageKey('https://e.com/#/sent'));
 });
+
+it.each([
+  'https://eu-west-1.console.aws.amazon.com/ec2/home?region=eu-west-1&tag=env&ref=x',
+  'https://developers.facebook.com/docs?ref=main',
+  'https://developer.ebay.com/x?campid=1',
+])('leaves the consoles and developer sites of shops alone: %s', (url) => {
+  expect(cleanUrl(url).url).toBe(url);
+});
+
+it('removes newsletter, cross-domain and embed trackers', () => {
+  const url = 'https://a.com/?id=1&ck_subscriber_id=9&_ga_AB12=2.1&ref_src=twsrc%5Etfw';
+  expect(cleanUrl(url).url).toBe('https://a.com/?id=1');
+});

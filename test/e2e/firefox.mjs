@@ -91,6 +91,9 @@ try {
   await run(async () => {
     const { state } = await chrome.storage.local.get('state');
     state.timers[0].dueAt = Date.now() - 1;
+    // Pretend the page was left long ago.
+    const { attention } = await chrome.storage.session.get('attention');
+    await chrome.storage.session.set({ attention: { ...attention, left: {} } });
     await chrome.storage.local.set({ state });
     await chrome.alarms.create('tick', { when: Date.now() + 50 });
   });

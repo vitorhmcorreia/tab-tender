@@ -12,8 +12,10 @@ export const GLOBAL_PARAMS: readonly string[] = [
   // Google Analytics and Ads
   'utm_*',
   '_ga',
+  '_ga_*',
   '_gl',
   '_gac',
+  '_gac_*',
   'gclid',
   'gclsrc',
   'dclid',
@@ -48,6 +50,7 @@ export const GLOBAL_PARAMS: readonly string[] = [
   'ysclid',
   '_openstat',
   'twclid',
+  'ref_src',
   'ttclid',
   'li_fat_id',
   'epik',
@@ -83,6 +86,7 @@ export const GLOBAL_PARAMS: readonly string[] = [
   'oly_enc_id',
   '__s',
   'dm_i',
+  'ck_subscriber_id',
   'ml_subscriber',
   'ml_subscriber_hash',
   'sfmc_*',
@@ -115,7 +119,13 @@ export interface SiteTrackers {
 }
 
 const TLD = '(?:com?\\.[a-z]{2}|[a-z]{2,3})';
+/** The site with any subdomain. */
 const site = (name: string): RegExp => new RegExp(`(?:^|\\.)${name}$`);
+/**
+ * Only the public site. Names such as `ref` and `tag` mean something else on
+ * `console.aws.amazon.com` or `developers.facebook.com`.
+ */
+const front = (name: string, sub = 'www|m'): RegExp => new RegExp(`^(?:(?:${sub})\\.)?${name}$`);
 
 export const SITE_TRACKERS: readonly SiteTrackers[] = [
   {
@@ -132,7 +142,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
   },
   { host: site('open\\.spotify\\.com'), params: ['si', 'nd', 'dlsi', 'pi'] },
   {
-    host: site(`amazon\\.${TLD}`),
+    host: front(`amazon\\.${TLD}`),
     params: [
       'ref',
       'ref_',
@@ -163,7 +173,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     pathSuffix: /\/ref=[^/]*\/?$/,
   },
   {
-    host: site(`ebay\\.${TLD}`),
+    host: front(`ebay\\.${TLD}`),
     params: [
       '_trkparms',
       '_trksid',
@@ -201,7 +211,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
-    host: site('etsy\\.com'),
+    host: front('etsy\\.com'),
     params: [
       'click_key',
       'click_sum',
@@ -215,7 +225,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
   },
   { host: site('(?:x|twitter)\\.com'), path: /\/status\//, params: ['s', 't', 'ref_src', 'ref_url'] },
   {
-    host: site('facebook\\.com'),
+    host: front('facebook\\.com', 'www|m|web|mbasic'),
     params: [
       '__cft__*',
       '__tn__',
@@ -238,7 +248,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
-    host: site('linkedin\\.com'),
+    host: front('linkedin\\.com', 'www|m|[a-z]{2}'),
     params: [
       'trk',
       'trackingid',
@@ -254,7 +264,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     ],
   },
   {
-    host: site('reddit\\.com'),
+    host: front('reddit\\.com', 'www|old|new|np|sh'),
     params: [
       'share_id',
       'rdt',

@@ -14,11 +14,15 @@ export function tidyPanel(view: View): (HTMLElement | null)[] {
 }
 
 function duplicates(view: View): HTMLElement {
-  const groups = findDuplicates(view.tabs, view.settings.cleaning);
+  const timed = new Set(view.state.timers.filter((x) => !x.stopped).map((x) => x.tabId));
+  const groups = findDuplicates(view.tabs, view.settings.cleaning, timed);
   const extra = groups.flatMap((g) => g.close.map((x) => x.id));
   const close = async (tabIds: number[]): Promise<void> => {
     const done = await view.ask('closeTabs', { tabIds });
-    if (done) view.offerUndo(plural('toast_closed', done.closed));
+    if (!done) return;
+    const kept = done.kept ? ` ${plural('toast_kept', done.kept)}` : '';
+    if (done.closed) view.offerUndo(`${plural('toast_closed', done.closed)}.${kept}`);
+    else toast(kept.trim());
   };
   return h(
     'section',
@@ -38,7 +42,7 @@ function duplicates(view: View): HTMLElement {
                   'div',
                   { class: 'grow' },
                   h('span', { class: 'title clip', title: keep.url }, keep.title || keep.url),
-                  h('small', {}, plural('dups_copies', copies.length)),
+                  copies.map((x) => h('small', { class: 'clip', title: x.url }, t('dups_closes', x.url))),
                 ),
               ),
             ),

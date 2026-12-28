@@ -38,6 +38,18 @@ export function updateSettings(
   });
 }
 
+/** The same guarantee for one value that lives until the browser closes. */
+export function updateSession<T extends object>(
+  key: string,
+  change: (old: T | undefined) => T,
+): Promise<void> {
+  return exclusive(async () => {
+    const before = (await chrome.storage.session.get(key))[key] as T | undefined;
+    const after = change(before);
+    if (after !== before) await chrome.storage.session.set({ [key]: after });
+  });
+}
+
 type SessionMap = Record<string, number | boolean>;
 
 /** Small per-tab facts that should not outlive the browser session. */

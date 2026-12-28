@@ -91,6 +91,15 @@ describe('findDuplicates', () => {
       ),
     ).toEqual([]);
   });
+  it('does not close the copy that has a timer', () => {
+    const [idle, timed] = [tab('https://a.com/', { lastAccessed: 9 }), tab('https://a.com/')];
+    const active = tab('https://a.com/', { active: true });
+    const ids = (tabs: TabInfo[], ...t: TabInfo[]): number[] =>
+      findDuplicates(tabs, cleaning, new Set(t.map((x) => x.id))).flatMap((g) => g.close.map((x) => x.id));
+    expect(ids([idle, timed], timed)).toEqual([idle.id]);
+    expect(ids([active, idle, timed], timed)).toEqual([idle.id]);
+    expect(ids([active, idle, timed], timed, active)).toEqual([timed.id, idle.id]);
+  });
   it('ignores empty tabs', () => {
     expect(findDuplicates([tab('chrome://newtab/'), tab('chrome://newtab/')], cleaning)).toEqual([]);
   });

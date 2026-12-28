@@ -1,6 +1,8 @@
 import {
   afterRefresh,
   claimOrphan,
+  clock,
+  dropOldOrphans,
   eligibility,
   isWebPage,
   matchRules,
@@ -10,15 +12,13 @@ import {
   RESTORE_WINDOW_MS,
   resume,
 } from '../core/schedule.ts';
-import type { Settings, TabInfo, Timer } from '../core/types.ts';
+import type { Rule, Settings, TabInfo, Timer } from '../core/types.ts';
 import type { Scope } from '../shared/messages.ts';
 import { queryAllTabs, queryTabs, readSettings, readState, toTabInfo } from '../shared/storage.ts';
 import { paintBadges } from './badge.ts';
 import { arm, tick } from './engine.ts';
 import { updateState } from './store.ts';
 import { watchTyping } from './typing.ts';
-
-const ORPHAN_LIFE_MS = 7 * 24 * 3600_000;
 
 /** What the user can do to timers, and how timers follow their tabs. */
 
@@ -31,6 +31,18 @@ async function getTab(tabId: number): Promise<TabInfo> {
 async function changed(tabId?: number): Promise<void> {
   await arm();
   await paintBadges(tabId);
+  void guardTyping(tabId);
+}
+
+/** Every tab with a timer must be watched, however it got the timer. */
+async function guardTyping(only?: number): Promise<void> {
+  const [settings, { timers }, tabs] = await Promise.all([readSettings(), readState(), queryAllTabs()]);
+  if (!settings.guards.typing) return;
+  const awake = new Set(tabs.filter((t) => !t.discarded).map((t) => t.id));
+  for (const timer of timers) {
+    if (timer.stopped || !awake.has(timer.tabId) || (only ?? timer.tabId) !== timer.tabId) continue;
+    void watchTyping(timer.tabId, true);
+  }
 }
 
 export async function setTimer(tabId: number, intervalSec: number): Promise<void> {
@@ -39,37 +51,33 @@ export async function setTimer(tabId: number, intervalSec: number): Promise<void
   if (matchRules(settings.rules, tab.url).never) throw new Error('This page is set to never refresh');
   await updateState((s) => {
     const old = s.timers.find((t) => t.tabId === tabId);
-    const timer = newTimer(tab, 'tab', intervalSec, Date.now(), {
+    const timer = newTimer(tab, 'tab', intervalSec, clock(s, Date.now()), {
       evenWhenViewing: old?.evenWhenViewing ?? false,
       lastRefreshAt: old?.lastRefreshAt ?? null,
     });
     return { ...s, timers: [...s.timers.filter((t) => t !== old), timer] };
   });
   await chrome.storage.local.set({ lastIntervalSec: intervalSec });
-  if (settings.guards.typing) void watchTyping(tabId, true);
   await changed(tabId);
 }
 
 /** Stopping a rule's timer must be remembered, or the rule would start it right again. */
-const stopped = (timer: Timer, byRule: boolean): Timer[] =>
-  byRule ? [{ ...timer, stopped: true, hold: null }] : [];
+const stopped = (timer: Timer, rule: Rule | null): Timer[] =>
+  rule ? [{ ...timer, origin: 'rule', ruleId: rule.id, stopped: true, hold: null }] : [];
 
 export async function stopTimers(scope: { tabId: number } | { windowId: Scope }): Promise<number> {
   const settings = await readSettings();
-  const inScope =
-    'tabId' in scope
-      ? null
-      : new Set(
-          (await queryTabs(scope.windowId === null ? {} : { windowId: scope.windowId })).map((t) => t.id),
-        );
+  // "All windows" includes app and pop-up windows: a rule can start timers there too.
+  const windowId = 'windowId' in scope ? scope.windowId : null;
+  const inWindow = windowId === null ? null : new Set((await queryTabs({ windowId })).map((t) => t.id));
   let count = 0;
   await updateState((s) => ({
     ...s,
     timers: s.timers.flatMap((timer) => {
-      const hit = 'tabId' in scope ? timer.tabId === scope.tabId : inScope!.has(timer.tabId);
+      const hit = 'tabId' in scope ? timer.tabId === scope.tabId : (inWindow?.has(timer.tabId) ?? true);
       if (!hit || timer.stopped) return [timer];
       count++;
-      return stopped(timer, matchRules(settings.rules, timer.url).refresh !== null);
+      return stopped(timer, matchRules(settings.rules, timer.url).refresh);
     }),
   }));
   await changed('tabId' in scope ? scope.tabId : undefined);
@@ -86,12 +94,11 @@ export async function setAll(scope: Scope, intervalSec: number): Promise<number>
     const old = new Map(s.timers.map((t) => [t.tabId, t]));
     for (const tab of tabs) {
       const evenWhenViewing = old.get(tab.id)?.evenWhenViewing ?? false;
-      old.set(tab.id, newTimer(tab, 'all', intervalSec, now, { evenWhenViewing }));
+      old.set(tab.id, newTimer(tab, 'all', intervalSec, clock(s, now), { evenWhenViewing }));
     }
     return { ...s, timers: [...old.values()] };
   });
   await chrome.storage.local.set({ lastIntervalSec: intervalSec });
-  if (settings.guards.typing) for (const tab of tabs) if (!tab.discarded) void watchTyping(tab.id, true);
   await changed();
   return tabs.length;
 }
@@ -108,7 +115,7 @@ export async function refreshNow(tabId: number): Promise<void> {
   const { refresh } = await readSettings();
   await updateState((s) => ({
     ...s,
-    timers: s.timers.map((t) => (t.tabId === tabId ? afterRefresh(t, Date.now()) : t)),
+    timers: s.timers.map((t) => (t.tabId === tabId ? afterRefresh(t, clock(s, Date.now())) : t)),
   }));
   await chrome.tabs.reload(tabId, { bypassCache: refresh.bypassCache });
   await changed(tabId);
@@ -120,6 +127,13 @@ export async function setPaused(paused: boolean): Promise<void> {
     return resume(s, Date.now());
   });
   await changed();
+}
+
+/** Takes back a "Stop" on a tab that a rule covers. */
+export async function resumeRule(tabId: number): Promise<void> {
+  await updateState((s) => ({ ...s, timers: s.timers.filter((t) => t.tabId !== tabId || !t.stopped) }));
+  await syncTab(await getTab(tabId));
+  await changed(tabId);
 }
 
 /** Brings one tab's timer in line with its current address, pin state and the rules. */
@@ -134,14 +148,14 @@ export async function syncTab(tab: TabInfo): Promise<void> {
   const state = await updateState((s) => {
     const current = s.timers.find((t) => t.tabId === tab.id);
     if (!current && restoring) {
-      const claim = claimOrphan(s.orphans, tab, now);
+      const claim = claimOrphan(s.orphans, tab, clock(s, now));
       if (claim) {
         touched = true;
-        const timer = resolveTimer(tab, claim.timer, settings, now);
+        const timer = resolveTimer(tab, claim.timer, settings, clock(s, now));
         return { ...s, timers: [...s.timers, ...(timer ? [timer] : [])], orphans: claim.rest };
       }
     }
-    const next = resolveTimer(tab, current, settings, now);
+    const next = resolveTimer(tab, current, settings, clock(s, now));
     if (same(current, next)) return s;
     touched = true;
     return { ...s, timers: [...s.timers.filter((t) => t !== current), ...(next ? [next] : [])] };
@@ -161,7 +175,7 @@ export async function syncAll(settings: Settings, before?: Settings): Promise<vo
       // "Never refresh this site" also ends the timers already running there.
       const newlyExcluded =
         before && matchRules(settings.rules, tab.url).never && !matchRules(before.rules, tab.url).never;
-      return resolveTimer(tab, newlyExcluded ? undefined : current, settings, now) ?? [];
+      return resolveTimer(tab, newlyExcluded ? undefined : current, settings, clock(s, now)) ?? [];
     });
     return { ...s, timers };
   });
@@ -210,10 +224,7 @@ export async function replaceTab(addedId: number, removedId: number): Promise<vo
 export async function restore(): Promise<void> {
   const now = Date.now();
   const tabs = await queryAllTabs();
-  await updateState((s) => {
-    const orphans = s.orphans.filter((o) => now - o.since < ORPHAN_LIFE_MS);
-    return reconcile({ ...s, orphans }, tabs, now);
-  });
+  await updateState((s) => reconcile(dropOldOrphans(s, now), tabs, now));
   await syncAll(await readSettings());
 }
 

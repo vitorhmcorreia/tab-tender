@@ -6,7 +6,7 @@ import type { TypingReport } from '../shared/messages.ts';
  * stores what was typed.
  */
 declare global {
-  var __tabTender: { dirty(): boolean; scan(): void } | undefined;
+  var __tabTender: { dirty(): boolean; begin(scan: boolean): void } | undefined;
 }
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
@@ -84,15 +84,28 @@ if (!globalThis.__tabTender) {
     report();
   });
 
+  let begun = false;
   globalThis.__tabTender = {
     dirty,
-    /** For text typed before the timer was set. Skipped on page load, where browsers autofill. */
-    scan() {
+    /** The first call decides whether to look for text typed before this script arrived. */
+    begin(scan) {
+      if (begun) return;
+      begun = true;
+      if (!scan) return;
       for (const el of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
-        if (!editable(el) || el.type === 'password' || el.type === 'hidden' || el.disabled) continue;
+        if (!editable(el) || el.type === 'password' || el.disabled) continue;
         if (el.matches(':autofill') || el.value === el.defaultValue) continue;
         original.set(el, el.defaultValue);
         touched.add(el);
+      }
+      // React keeps `defaultValue` equal to the text, and rich editors have none. Whether
+      // their text is new can't be known, so the field last used counts if it has any.
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      const last = editable(active ?? undefined);
+      if (last && !touched.has(last) && read(last)) {
+        original.set(last, '');
+        touched.add(last);
       }
       report();
     },

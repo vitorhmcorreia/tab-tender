@@ -1,35 +1,67 @@
+import { PAGE_ACCESS } from '../shared/page-access.ts';
 import { readTabFact } from './store.ts';
 
-export const PAGE_ACCESS: chrome.permissions.Permissions = { origins: ['http://*/*', 'https://*/*'] };
 const PROBE_TIMEOUT_MS = 1500;
 
 export const hasPageAccess = (): Promise<boolean> => chrome.permissions.contains(PAGE_ACCESS);
 
-/** Starts watching a tab for typing. Safe to call repeatedly. */
-export async function watchTyping(tabId: number, scanExisting: boolean): Promise<void> {
+/**
+ * Starts watching a tab for typing. Safe to call repeatedly. `scan` also looks for text
+ * that was there before; after a page load that would only find what the browser filled in.
+ */
+export async function watchTyping(tabId: number, scan: boolean): Promise<void> {
   if (!(await hasPageAccess())) return;
   const target = { tabId, allFrames: true };
-  try {
-    await chrome.scripting.executeScript({ target, files: ['typing-guard.js'] });
-    if (scanExisting) {
-      await chrome.scripting.executeScript({ target, func: () => globalThis.__tabTender?.scan() });
-    }
-  } catch {
-    // Browser pages, stores and error pages refuse scripts. There is nothing to lose there.
-  }
+  // Browser pages, stores and error pages refuse scripts. There is nothing to lose there.
+  // A frozen tab never answers, so nobody may wait for it forever.
+  await answered(
+    chrome.scripting.executeScript({ target, files: ['typing-guard.js'] }).then(() =>
+      chrome.scripting.executeScript({
+        target,
+        func: (x) => globalThis.__tabTender?.begin(x),
+        args: [scan],
+      }),
+    ),
+  );
 }
 
-/** Does any frame of this tab hold text that a reload would lose? */
-export async function hasUnsavedText(tabId: number): Promise<boolean> {
-  if (!(await hasPageAccess())) return false;
-  const probe = chrome.scripting
-    .executeScript({
+export interface PageState {
+  /** Text that a reload would lose. */
+  typing: boolean;
+  /** A video is playing, with or without sound. */
+  video: boolean;
+}
+
+/** Asks a page what a reload would interrupt. Only call it with the typing safeguard on. */
+export async function askPage(tabId: number): Promise<PageState> {
+  if (!(await hasPageAccess())) return { typing: false, video: false };
+  // The script can be missing, for example after an update. Then it looks for text now.
+  await watchTyping(tabId, true);
+  const frames = await answered(
+    chrome.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => globalThis.__tabTender?.dirty() ?? false,
-    })
-    .then((frames) => frames.some((f) => f.result === true))
-    .catch(() => false);
-  // A tab the browser has frozen never answers; fall back to what it last reported.
-  const timeout = new Promise<null>((resolve) => setTimeout(resolve, PROBE_TIMEOUT_MS, null));
-  return (await Promise.race([probe, timeout])) ?? (await readTabFact('typing', tabId)) === true;
+      func: () => ({
+        typing: globalThis.__tabTender?.dirty() ?? false,
+        // A muted loop is decoration, such as a moving page background.
+        video: [...document.querySelectorAll('video')].some(
+          (v) => !v.paused && !v.ended && v.readyState > 2 && !(v.muted && v.loop),
+        ),
+      }),
+    }),
+  );
+  if (frames === 'timeout') return { typing: (await readTabFact('typing', tabId)) === true, video: false };
+  return { typing: frames.some((f) => f.result?.typing), video: frames.some((f) => f.result?.video) };
+}
+
+/** The result, `'timeout'` if the page doesn't answer, or an empty list if it refuses. */
+async function answered<T>(
+  request: Promise<chrome.scripting.InjectionResult<T>[]>,
+): Promise<chrome.scripting.InjectionResult<T>[] | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(resolve, PROBE_TIMEOUT_MS, 'timeout');
+  });
+  const result = await Promise.race([request.catch(() => []), timeout]);
+  clearTimeout(timer);
+  return result;
 }

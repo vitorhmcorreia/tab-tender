@@ -2,7 +2,7 @@
  * URL patterns a person can type without learning a syntax.
  *
  *   example.com            the site and its subdomains, any page
- *   example.com/docs       that page and everything below it
+ *   example.com/docs       that page and everything below it; upper and lower case differ
  *   example.com/*\/edit     `*` stands for anything
  *   localhost:3000         a specific port
  *   https://example.com    only that scheme
@@ -22,7 +22,7 @@ export function parsePattern(input: string): UrlPattern | null {
   const m = /^(?:(https?|file|\*):\/\/)?([^/?#]*)([/?#].*)?$/i.exec(text);
   if (!m) return null;
   const scheme = m[1] && m[1] !== '*' ? m[1].toLowerCase() : null;
-  const path = m[3] && m[3] !== '/' && m[3] !== '/*' ? m[3] : null;
+  const path = m[3] && m[3] !== '/' && m[3] !== '/*' ? encodePath(m[3]) : null;
 
   if (scheme === 'file') return m[2] ? null : { scheme, host: '', port: null, path };
 
@@ -42,6 +42,12 @@ export function parsePattern(input: string): UrlPattern | null {
   }
   return { scheme, host, port, path };
 }
+
+/** Addresses hold `café` as `caf%C3%A9`. People type the first and copy either. */
+const encodePath = (text: string): string =>
+  text
+    .replace(/[^\x21-\x7e]+/gu, (s) => encodeURIComponent(s.toWellFormed()))
+    .replace(/%[0-9a-f]{2}/gi, (s) => s.toUpperCase());
 
 export function matchesPattern(pattern: UrlPattern, url: string): boolean {
   let u: URL;
@@ -63,11 +69,12 @@ export function matchesPattern(pattern: UrlPattern, url: string): boolean {
   }
   if (pattern.path === null) return true;
 
-  const target = u.pathname + u.search + u.hash;
-  const path = pattern.path.startsWith('/') ? pattern.path : `/${pattern.path}`;
+  const target = encodePath(u.pathname + u.search + u.hash);
+  let path = pattern.path.startsWith('/') ? pattern.path : `/${pattern.path}`;
+  // `/docs/` means the same as `/docs`. But `/*/` must not become `/*`, which is everything.
+  if (/^[^?#]*[^*?#]\/$/.test(path)) path = path.slice(0, -1);
   // `/docs` covers `/docs`, `/docs/a` and `/docs?x`, but not `/docs-old`.
   if (glob(path, target)) return true;
-  if (path.endsWith('/')) return glob(`${path}*`, target);
   return ['/*', '?*', '#*', '&*'].some((tail) => glob(path + tail, target));
 }
 
@@ -117,7 +124,10 @@ export function pagePattern(url: string): string | null {
   const site = sitePattern(url);
   if (site === null || site.startsWith('file:')) return site;
   const u = new URL(url);
-  const path = u.pathname === '/' && !u.search ? '' : u.pathname + u.search;
+  // `#/inbox` is a page of its own in many web apps. `#top` is only a place in one.
+  const route = /^#!?\//.test(u.hash) ? u.hash : '';
+  const path = u.pathname + u.search + route;
+  if (path === '/') return site;
   // A literal `*` in the address stays: as a wildcard it still matches itself.
   return site + path;
 }

@@ -1,4 +1,5 @@
 import type { TabInfo, Timer } from '../core/types.ts';
+import { clock } from '../core/schedule.ts';
 import { isFirefox } from '../shared/i18n.ts';
 import { readState, type ClosedTab } from '../shared/storage.ts';
 import { queryTabs } from '../shared/storage.ts';
@@ -39,6 +40,7 @@ export async function reopenTabs(closed: readonly ClosedTab[]): Promise<number> 
   const windows = new Set((await chrome.windows.getAll()).map((w) => w.id));
   const revived: Timer[] = [];
   let restored = 0;
+  let loading: number[] = [];
   for (const tab of [...closed].sort((a, b) => a.windowId - b.windowId || a.index - b.index)) {
     const created = await chrome.tabs
       .create({
@@ -50,16 +52,23 @@ export async function reopenTabs(closed: readonly ClosedTab[]): Promise<number> 
       .catch(() => null);
     if (!created) continue;
     restored++;
+    if (created.id !== undefined) loading.push(created.id);
+    if (loading.length === BATCH) {
+      await loaded(loading);
+      loading = [];
+    }
     if (tab.timer && created.id !== undefined) {
-      const dueAt = Date.now() + tab.timer.intervalSec * 1000;
-      revived.push({ ...tab.timer, tabId: created.id, dueAt, hold: null });
+      revived.push({ ...tab.timer, tabId: created.id, hold: null });
     }
   }
   if (revived.length) {
     const ids = new Set(revived.map((t) => t.tabId));
     await updateState((s) => ({
       ...s,
-      timers: [...s.timers.filter((t) => !ids.has(t.tabId)), ...revived],
+      timers: [
+        ...s.timers.filter((t) => !ids.has(t.tabId)),
+        ...revived.map((t) => ({ ...t, dueAt: clock(s, Date.now()) + t.intervalSec * 1000 })),
+      ],
     }));
   }
   return restored;

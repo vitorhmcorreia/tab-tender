@@ -126,10 +126,10 @@
     "message": "Asleep: loads fresh when you open it"
   },
   "hold_viewing": {
-    "message": "Waiting: you're viewing this tab"
+    "message": "Waiting: you're viewing this tab, or just were"
   },
   "hold_audio": {
-    "message": "Waiting: it's playing sound, or just was"
+    "message": "Waiting: it's playing, or just was"
   },
   "hold_typing": {
     "message": "Waiting: it has text you haven't sent"
@@ -183,7 +183,7 @@
     "message": "Never refresh"
   },
   "never_page": {
-    "message": "this page"
+    "message": "This page"
   },
   "will_apply_one": {
     "message": "Applies to $1 tab"
@@ -356,12 +356,6 @@
   "dups_close_other": {
     "message": "Close $1 duplicates"
   },
-  "dups_copies_one": {
-    "message": "$1 extra copy"
-  },
-  "dups_copies_other": {
-    "message": "$1 extra copies"
-  },
   "toast_closed_one": {
     "message": "Closed $1 tab"
   },
@@ -435,25 +429,25 @@
     "message": "Hold a refresh while…"
   },
   "opt_guards_help": {
-    "message": "The refresh happens as soon as the reason goes away. It isn't skipped."
+    "message": "The refresh waits until the reason is gone. It isn't skipped."
   },
   "guard_viewing": {
     "message": "I'm looking at the tab"
   },
   "guard_viewing_help": {
-    "message": "The visible tab in the window you're using. You can turn this off for one tab in the popup."
+    "message": "The visible tab in the window you're using, and 30 seconds after you leave it. You can turn this off for one tab in the popup."
   },
   "guard_audio": {
-    "message": "It's playing sound"
+    "message": "It's playing"
   },
   "guard_audio_help": {
-    "message": "And for two minutes after, so a quiet moment in a call doesn't end it."
+    "message": "Sound, and two minutes after it, so a quiet moment in a call doesn't end it. Silent video counts too if the option above is on."
   },
   "guard_typing": {
     "message": "It has text I haven't sent"
   },
   "guard_typing_help": {
-    "message": "Needs permission to read web pages. Only tabs with a timer are checked, and what you type is never stored or sent."
+    "message": "Needs permission to read web pages. Checks only tabs that have a timer or that Tab Tender is about to close. What you type is never stored or sent."
   },
   "guard_locked": {
     "message": "The screen is locked"
@@ -525,7 +519,7 @@
     "message": "Pinned tabs come back by themselves, so they are usually left out of saved sets."
   },
   "opt_close_help": {
-    "message": "Pinned tabs always stay open. You can undo it from the popup."
+    "message": "Pinned tabs, and tabs that are playing, always stay open. You can undo it from the popup."
   },
   "opt_extra": {
     "message": "Also remove these parameters"
@@ -576,7 +570,7 @@
     "message": "Import settings"
   },
   "reset": {
-    "message": "Reset everything"
+    "message": "Reset settings"
   },
   "reset_confirm": {
     "message": "Really reset?"
@@ -604,5 +598,53 @@
   },
   "toast_saved_short_other": {
     "message": "Saved $1 tabs"
+  },
+  "hold_idle": {
+    "message": "Waiting: you're away from the computer"
+  },
+  "state_stopped": {
+    "message": "Stopped in this tab. The rule $1 still covers it."
+  },
+  "start_again": {
+    "message": "Start again"
+  },
+  "protect_ask": {
+    "message": "Hold refreshes while a page has text you haven't sent?"
+  },
+  "protect_yes": {
+    "message": "Turn on"
+  },
+  "protect_no": {
+    "message": "Not now"
+  },
+  "protect_on": {
+    "message": "On. Refreshes will wait for unsent text."
+  },
+  "guard_idle": {
+    "message": "I'm away from the computer"
+  },
+  "guard_idle_help": {
+    "message": "After 10 minutes without mouse or keyboard. Leave this off for a dashboard on a second screen."
+  },
+  "toast_kept_one": {
+    "message": "$1 tab stayed open: it's playing or has unsent text."
+  },
+  "toast_kept_other": {
+    "message": "$1 tabs stayed open: they're playing or have unsent text."
+  },
+  "save_present": {
+    "message": "Everything is already in “$1”."
+  },
+  "toast_rule_deleted": {
+    "message": "Rule for $1 deleted"
+  },
+  "dups_closes": {
+    "message": "Closes $1"
+  },
+  "open_new_short": {
+    "message": "New window"
+  },
+  "open_here_short": {
+    "message": "Open"
   }
 }
