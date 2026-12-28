@@ -188,6 +188,9 @@ h2 {
   padding: 2px 9px;
   font-size: 12px;
 }
+.protect .link {
+  margin-right: 10px;
+}
 .protect {
   padding-top: 8px;
   border-top: 1px solid var(--line);
