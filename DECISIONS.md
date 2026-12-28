@@ -206,8 +206,7 @@ This brings in the automatic mode of the maintainer's Link Sanitizer fork, so th
 D8, whose concern was broken sites. What keeps that small: it is off by default; only the cautious list of D7 and D26 is
 used; forms sent with POST are never touched; the popup can leave a site alone with one click; and parameters that sites add to
 their own address (`_rdr`, `guccounter`) are kept, because the site would add them again forever. If another site does
-that, it is left alone after the third time in ten seconds, until the browser closes. In 0.2.0 this recognises only a site
-that returns to the same address each time, and also reacts when a user opens one link that often (see the backlog).
+that, it is left alone until the browser closes (D33).
 
 Website access is shared with the typing safeguard. The page that asks says what for, so granting it for one never
 switches on the other, and it is given back when neither needs it.
@@ -243,3 +242,23 @@ Version 3.1, on which the fork is based, and 3.2 were compared.
 - **Shortening with TinyURL.** It sends the link to another company, and Tab Tender makes no network requests.
 - **Case-sensitive matching, keeping the part after `#`, reading the clipboard on opening.** Settings for problems that
   the way of cleaning here doesn't have, or a permission for one saved key press.
+
+## D33. The loop guard counts what a site does by itself (2026-12-28)
+
+0.2.0 counted how often a tab came to the same clean address. A page that added a changing value each time was never
+noticed, and a person who opened one link three times was. Now the address doesn't matter, but who started the load
+does. Cleanings are counted per tab and site when the site caused them: a script, a refresh, or a redirect. Anything a
+person opens starts the count over. Three within 30 seconds is a loop, which also catches slow pages.
+
+The browser says who it was in a request header, `Sec-Fetch-User`. Chromium and Firefox both send it for clicks and typed
+addresses, and leave it out for scripts and refreshes. It needs no new permission, but the browser then hands over all
+headers of the page request, cookies included. Only the names of the headers are looked at, and nothing is kept.
+
+Browsers send it only to `https` sites and this computer. On plain `http`, a load that a page started could be a click, so
+there it takes six within ten seconds. A slower loop on such a site isn't noticed; the popup can still leave it alone.
+
+The Tidy panel shows a site that is left alone, because a wrong guess would otherwise look like cleaning is broken.
+
+Considered: counting per site without asking who started it (fast browsing in a shop with trackers in its own links looks
+the same); the `webNavigation` permission (one more to explain); asking the page whether it was clicked (a script in
+every page).

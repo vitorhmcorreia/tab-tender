@@ -21,7 +21,10 @@ const server = createServer((req, res) => {
   hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
   addresses.push(req.url);
   res.setHeader('content-type', 'text/html');
-  res.end(`<title>Page ${pathname}</title>`);
+  // Puts the tracker back by script, each time with another address.
+  if (pathname === '/restless' && !req.url.includes('fbclid'))
+    return res.end(`<script>location.replace('/restless?t=${addresses.length}&fbclid=1')</script>`);
+  res.end(`<title>Page ${pathname}</title><a id="link" href="/x?id=1&utm_source=mail">link</a>`);
 }).listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
 const url = (p) => `http://127.0.0.1:${server.address().port}${p}`;
@@ -160,6 +163,30 @@ try {
       (c) => c.links === 1 && c.trackers === 4 && c.history.length === 1,
     ),
   );
+
+  await driver.switchTo().newWindow('tab');
+  await driver.get(url('/b'));
+  for (let i = 1; i <= 5; i++) {
+    await driver.findElement(By.id('link')).click();
+    await eventually(`click ${i} on the same link arrives`, () => hits.get('/x') === i);
+    await eventually('and its page is ready', () =>
+      driver.executeScript('return document.readyState === "complete" && location.pathname === "/x"'),
+    );
+  }
+  assert.deepEqual([...new Set(addresses.filter((x) => x.startsWith('/x')))], ['/x?id=1']);
+  console.log('ok  a person can open one link again and again');
+  await driver.get(url('/restless')).catch(() => undefined);
+  await eventually('a page that keeps putting a tracker back is left alone', () =>
+    driver.getCurrentUrl().then((u) => u.includes('fbclid=1')),
+  );
+  const loads = hits.get('/restless');
+  assert.ok(loads < 30, `${loads} loads`);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(hits.get('/restless'), loads);
+  await driver.switchTo().window(options);
+  assert.deepEqual(await run(async () => (await chrome.storage.session.get('looping')).looping), [
+    '127.0.0.1',
+  ]);
   console.log('Firefox: all good');
 } finally {
   await driver.quit();

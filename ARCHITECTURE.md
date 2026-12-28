@@ -60,6 +60,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `audible`, `typing` | Per tab: when sound last started or stopped; whether there is unsent text |
 | `undo` | What the last save or close needs to be undone |
 | `accessFor` | While the browser asks for website access: which feature wanted it |
+| `looping` | Sites the loop guard leaves alone; the browser's session rule is made from it |
 
 The browser itself keeps the rules for cleaning while browsing: the normal ones across restarts, and the sites the loop
 guard leaves alone until it closes.
@@ -153,8 +154,12 @@ The browser looks at the address again after each change, until no rule matches.
 stops at the first match, so a rule may only match if it changes something; Chromium allows regular expressions of only
 about ten names.
 
-To know what was cleaned, and to notice a site that keeps putting a parameter back, the background compares the address asked for with the one sent, using `webRequest` events.
+To know what was cleaned, the background compares the address asked for with the one sent, using `webRequest` events.
 Chromium reports only the first of several changes, so the steps in between aren't used.
+
+**Loops** (D33). `core/loop-guard.ts` counts, per tab and site, the cleanings a site caused by itself, and starts over
+when a person opens something. `startedBy()` reads that from the request's headers. A site that loops goes into
+`looping`, and `cleaner.ts` makes the rule with priority 100 from that list.
 
 ## Differences between browsers
 

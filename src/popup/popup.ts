@@ -4,6 +4,7 @@ import { call, type Api } from '../shared/messages.ts';
 import {
   queryAllTabs,
   readLastInterval,
+  readLooping,
   readSettings,
   readState,
   readUndo,
@@ -25,6 +26,8 @@ export interface View {
   current: TabInfo | null;
   windowId: number;
   lastInterval: number | null;
+  /** Sites the loop guard leaves alone. */
+  looping: string[];
   redraw(): void;
   /** Runs a request, reports failure, and returns `null` if it failed. */
   ask<K extends keyof Api>(method: K, arg: Parameters<Api[K]>[0]): Promise<ReturnType<Api[K]> | null>;
@@ -44,7 +47,7 @@ let view: View;
 async function load(): Promise<void> {
   // `?tab=` lets the tests and the screenshot script open the popup as an ordinary page.
   const forced = Number(new URLSearchParams(location.search).get('tab')) || null;
-  const [settings, state, all, normal, active, lastInterval] = await Promise.all([
+  const [settings, state, all, normal, active, lastInterval, looping] = await Promise.all([
     readSettings(),
     readState(),
     queryAllTabs(),
@@ -53,6 +56,7 @@ async function load(): Promise<void> {
       ? chrome.tabs.get(forced).catch(() => undefined)
       : chrome.tabs.query({ active: true, currentWindow: true }).then(([x]) => x),
     readLastInterval(),
+    readLooping(),
   ]);
   const current = active ? toTabInfo(active) : null;
   const everyTab = all.filter((x) => !x.url.startsWith(`${location.origin}/popup.html`));
@@ -65,6 +69,7 @@ async function load(): Promise<void> {
     current,
     windowId: current?.windowId ?? chrome.windows.WINDOW_ID_CURRENT,
     lastInterval,
+    looping,
     redraw: draw,
     ask,
     offerUndo,
@@ -176,6 +181,7 @@ const fingerprint = (): string =>
     view.settings,
     view.state,
     view.current,
+    view.looping,
     view.everyTab.map((x) => ({ ...x, lastAccessed: 0 })),
   ]);
 

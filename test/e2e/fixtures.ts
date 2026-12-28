@@ -7,8 +7,8 @@ import { DEFAULT_SETTINGS } from '../../src/core/settings.ts';
 import type { Settings, TimerState } from '../../src/core/types.ts';
 
 export interface Site {
-  /** `site.url('/a')` */
-  url(path: string): string;
+  /** `site.url('/a')`. Browsers trust 127.0.0.1 like `https`; `plain.test` is ordinary `http`. */
+  url(path: string, host?: string): string;
   /** How often a path was requested. */
   hits(path: string): number;
   /** Everything requested, with parameters. */
@@ -25,6 +25,11 @@ interface Fixtures {
   site: Site;
   popup: (tab: Page) => Promise<Page>;
 }
+
+/** Puts the tracker back by script, each time with another address. */
+const RESTLESS = `<title>Restless</title><script>
+  if (!location.search.includes('fbclid')) location.replace('/restless?t=' + performance.timeOrigin + '&fbclid=1');
+</script>`;
 
 export const test = base.extend<Fixtures>({
   pageAccess: [false, { option: true }],
@@ -45,7 +50,11 @@ export const test = base.extend<Fixtures>({
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       ...(sound ? { ignoreDefaultArgs: ['--mute-audio'] } : {}),
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+      args: [
+        '--host-resolver-rules=MAP *.test 127.0.0.1',
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
+      ],
     });
     await use(context);
     await context.close();
@@ -66,12 +75,18 @@ export const test = base.extend<Fixtures>({
       if (pathname === '/to') return goTo(`/a${search}`);
       if (pathname === '/insists' && !searchParams.has('fbclid')) return goTo('/insists?fbclid=again');
       res.setHeader('content-type', 'text/html');
+      if (pathname === '/restless') return res.end(RESTLESS);
       res.end(`<title>Page ${pathname}</title><form><input id="name"><textarea id="note"></textarea><button>Go</button></form>
-        <div id="rich" contenteditable></div><a id="link" href="/x?id=1&utm_source=mail">link</a>`);
+        <div id="rich" contenteditable></div><a id="link" href="/x?id=1&utm_source=mail">link</a>
+        <a id="mail" href="/to?id=1&utm_source=mail">link through a redirect</a>`);
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
-    await use({ url: (p) => `http://127.0.0.1:${port}${p}`, hits: (p) => hits.get(p) ?? 0, addresses });
+    await use({
+      url: (p, host = '127.0.0.1') => `http://${host}:${port}${p}`,
+      hits: (p) => hits.get(p) ?? 0,
+      addresses,
+    });
     server.closeAllConnections();
     server.close();
   },

@@ -701,6 +701,9 @@
   "auto_left": {
     "message": "Not cleaning links here."
   },
+  "auto_looping": {
+    "message": "This site kept putting trackers back, so links aren't cleaned here until the browser closes."
+  },
   "auto_leave": {
     "message": "Don't clean this site"
   },

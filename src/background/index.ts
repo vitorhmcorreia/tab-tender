@@ -8,7 +8,16 @@ import { paintBadges } from './badge.ts';
 import { closeWithUndo, listSets, openSet, save, undo } from './bookmarks.ts';
 import { PAGE_ACCESS } from '../shared/page-access.ts';
 import { noteAttention } from './attention.ts';
-import { noteCleaned, pageAsked, pageFailed, pageSent, type PageRequest, syncCleaning } from './cleaner.ts';
+import {
+  cleanAgain,
+  noteCleaned,
+  pageAnswered,
+  pageAsked,
+  pageFailed,
+  pageSent,
+  type PageRequest,
+  syncCleaning,
+} from './cleaner.ts';
 import { ALARM, arm, tick } from './engine.ts';
 import { buildMenus, onMenuClick } from './menus.ts';
 import { updateCleaned, updateSettings, writeTabFact } from './store.ts';
@@ -118,13 +127,17 @@ const PAGES: chrome.webRequest.RequestFilter = { urls: PAGE_ACCESS.origins, type
 const asked = (details: PageRequest): undefined => {
   pageAsked(details);
 };
-const sent = (details: PageRequest): void => {
-  const noting = pageSent(details);
-  if (noting) on(() => noting)();
-};
+const noted =
+  (note: (details: PageRequest) => Promise<void> | undefined) =>
+  (details: PageRequest): void => {
+    const noting = note(details);
+    if (noting) on(() => noting)();
+  };
+// Headers, for the one that says whether a person opened the page. Chromium counts it as extra.
+const HEADERS = (__FIREFOX__ ? ['requestHeaders'] : ['requestHeaders', 'extraHeaders']) as 'requestHeaders'[];
 chrome.webRequest.onBeforeRequest.addListener(asked, PAGES);
-chrome.webRequest.onSendHeaders.addListener(sent, PAGES);
-chrome.webRequest.onResponseStarted.addListener(sent, PAGES);
+chrome.webRequest.onSendHeaders.addListener(noted(pageSent), PAGES, HEADERS);
+chrome.webRequest.onResponseStarted.addListener(noted(pageAnswered), PAGES);
 chrome.webRequest.onErrorOccurred.addListener(pageFailed, PAGES);
 
 // Asking for access closes the popup in some browsers, so the answer is noticed here.
@@ -204,6 +217,7 @@ serve({
   }),
   resetSettings: after(() => applySettings(() => normalizeSettings({}))),
   expectAccess: after(async (a) => chrome.storage.session.set({ accessFor: a.purpose })),
+  cleanAgain: after((a) => cleanAgain(a.site)),
   noteCleaned: after((a) => noteCleaned(a.links)),
   clearCleaned: after(() => updateCleaned(() => NOTHING_CLEANED)),
   save: after(save),

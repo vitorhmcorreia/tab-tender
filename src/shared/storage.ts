@@ -37,6 +37,12 @@ export async function readCleaned(): Promise<Cleaned> {
   return { ...NOTHING_CLEANED, ...(cleaned as Cleaned | undefined) };
 }
 
+/** Sites that put a tracker back each time, left alone until the browser closes. */
+export async function readLooping(): Promise<string[]> {
+  const { looping } = await chrome.storage.session.get('looping');
+  return (looping as string[] | undefined) ?? [];
+}
+
 export async function readUndo(): Promise<UndoRecord | null> {
   const { undo } = await chrome.storage.session.get('undo');
   return (undo as UndoRecord | undefined) ?? null;

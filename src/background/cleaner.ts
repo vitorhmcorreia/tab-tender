@@ -1,9 +1,10 @@
 import { addCleaned, cleanedBetween, type CleanedLink } from '../core/cleaned.ts';
 import { cleanRules, type CleanRule } from '../core/clean-rules.ts';
+import { LoopGuard, loops, type Run, type Start, startedBy } from '../core/loop-guard.ts';
 import type { Settings } from '../core/types.ts';
 import { cleanUrl } from '../core/url-clean.ts';
-import { readSettings } from '../shared/storage.ts';
-import { updateCleaned } from './store.ts';
+import { readLooping, readSettings } from '../shared/storage.ts';
+import { updateCleaned, updateSession } from './store.ts';
 
 /*
  * Cleaning addresses while browsing. The browser does it by itself, from rules that stay
@@ -76,71 +77,98 @@ export async function cleanAndNote(url: string): Promise<string> {
   return to;
 }
 
-const AGAIN_MS = 10_000;
-const TOO_OFTEN = 3;
-
-export interface PageRequest {
+export interface PageRequest extends Start {
   requestId: string;
   tabId: number;
   url: string;
+}
+
+interface Asked {
+  /** The address before any rule, until it is sent. */
+  from: string | null;
+  /** Known once something was sent. After that, only the site's redirects can follow. */
+  run: Run | null;
 }
 
 /*
  * Kept in memory on purpose: both matter for seconds, while requests keep this script
  * running. If it stops anyway, a count is one short.
  */
-const asked = new Map<string, string>();
-const recent = new Map<string, number[]>();
+const asked = new Map<string, Asked>();
+const guard = new LoopGuard();
 
 /**
  * The first address of a request, before any rule. Several rules can act one after the
  * other, and Chromium reports only the first of those redirects, so they aren't followed.
  */
 export function pageAsked({ requestId, url }: PageRequest): void {
-  if (!asked.has(requestId)) asked.set(requestId, url);
+  const request = asked.get(requestId);
+  if (request) request.from ??= url;
+  else asked.set(requestId, { from: url, run: null });
 }
 
 export function pageFailed({ requestId }: PageRequest): void {
   asked.delete(requestId);
 }
 
-/** The address that was really sent, or found in the cache. The difference is our cleaning. */
-export function pageSent({ requestId, tabId, url: to }: PageRequest): Promise<void> | undefined {
-  const from = asked.get(requestId);
+/** The address that was really sent. The difference is our cleaning. */
+export function pageSent(details: PageRequest): Promise<void> | undefined {
+  const request = asked.get(details.requestId);
+  if (!request) return;
+  const { from } = request;
   // The site can answer with a redirect, and then the next address is asked for.
-  asked.delete(requestId);
-  return from === undefined || from === to ? undefined : noteBrowsing(tabId, from, to);
+  request.from = null;
+  let bySite = true;
+  if (!request.run) {
+    const by = startedBy(details);
+    request.run = guard.opened(details.tabId, by, Date.now());
+    bySite = by !== 'person';
+  }
+  if (from === null || from === details.url) return;
+  return noteBrowsing(from, details.url, bySite ? request.run : null);
 }
 
-async function noteBrowsing(tabId: number, from: string, to: string): Promise<void> {
+/** The page arrives, perhaps from the cache without having been sent for. */
+export function pageAnswered(details: PageRequest): Promise<void> | undefined {
+  const noting = pageSent(details);
+  asked.delete(details.requestId);
+  return noting;
+}
+
+/** `run` is null if a person opened the address. */
+async function noteBrowsing(from: string, to: string, run: Run | null): Promise<void> {
   const { cleaning } = await readSettings();
   if (!cleaning.auto) return;
   const removed = cleanedBetween(from, to, cleaning);
   if (!removed) return;
-  await stopLoop(tabId, to);
+  const site = new URL(to).hostname;
+  if (run && loops(run, site, Date.now())) await setLooping((sites) => [...new Set([...sites, site])]);
   await noteCleaned([{ at: Date.now(), from, to, removed }]);
 }
 
-/**
- * A site that puts a parameter back each time it is removed would load forever. After the
- * third time in ten seconds it is left alone until the browser closes.
- */
-async function stopLoop(tabId: number, to: string): Promise<void> {
-  const now = Date.now();
-  for (const [key, times] of recent) if (now - times.at(-1)! > AGAIN_MS) recent.delete(key);
-  const key = `${tabId} ${to}`;
-  const times = [...(recent.get(key) ?? []), now].filter((t) => now - t <= AGAIN_MS);
-  recent.set(key, times);
-  if (times.length !== TOO_OFTEN) return;
-  const rules = await dnr.getSessionRules();
-  await dnr.updateSessionRules({
-    addRules: [
-      {
-        id: Math.max(0, ...rules.map((r) => r.id)) + 1,
-        priority: 100,
-        action: { type: 'allow' },
-        condition: { requestDomains: [new URL(to).hostname], resourceTypes: ['main_frame'] },
-      },
-    ],
+/** The popup's way back, for a site that was left alone without need. */
+export const cleanAgain = (site: string): Promise<void> =>
+  setLooping((sites) => sites.filter((s) => s !== site));
+
+/** Leaves these sites alone until the browser closes. */
+async function setLooping(change: (sites: string[]) => string[]): Promise<void> {
+  await updateSession<string[]>('looping', (sites = []) => change(sites));
+  const run = syncing.then(async () => {
+    const [sites, old] = await Promise.all([readLooping(), dnr.getSessionRules()]);
+    await dnr.updateSessionRules({
+      removeRuleIds: old.map((r) => r.id),
+      addRules: sites.length
+        ? [
+            {
+              id: 1,
+              priority: 100,
+              action: { type: 'allow' },
+              condition: { requestDomains: sites, resourceTypes: ['main_frame'] },
+            },
+          ]
+        : [],
+    });
   });
+  syncing = run.catch(() => undefined);
+  return run;
 }

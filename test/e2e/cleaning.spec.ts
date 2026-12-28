@@ -87,6 +87,59 @@ test('gives up on a site that puts the parameter back', async ({ context, site, 
   await expect.poll(() => visit(tab, site, '/insists').catch(() => 'error')).toBe('/insists?fbclid=again');
 });
 
+for (const host of ['127.0.0.1', 'plain.test'])
+  test(`gives up on a page that puts it back with a changing address, and says so: ${host}`, async ({
+    context,
+    site,
+    popup,
+  }) => {
+    const tab = await open(context, site.url('/a', host));
+    await browseClean(await popup(tab));
+    await tab.goto(site.url('/restless', host), { waitUntil: 'commit' });
+    await expect.poll(() => tab.url()).toContain('fbclid=1');
+    const loads = site.hits('/restless');
+    expect(loads).toBeLessThan(30);
+    await tab.waitForTimeout(500);
+    expect(site.hits('/restless')).toBe(loads);
+
+    const ui = await panel(popup, tab);
+    await expect(ui.getByText('This site kept putting trackers back')).toBeVisible();
+    await ui.getByRole('button', { name: 'Clean it again' }).click();
+    await expect(ui.getByText('Cleaning links here.', { exact: true })).toBeVisible();
+    await tab.goto(site.url('/b?utm_source=1', host));
+    expect(tab.url()).toBe(site.url('/b', host));
+  });
+
+for (const host of ['127.0.0.1', 'plain.test'])
+  test(`keeps cleaning when a person opens one link again and again: ${host}`, async ({
+    context,
+    site,
+    popup,
+  }) => {
+    const tab = await open(context, site.url('/a', host));
+    await browseClean(await popup(tab));
+    for (let i = 0; i < 5; i++) {
+      await tab.goto(site.url('/b?utm_source=1', host));
+      expect(tab.url()).toBe(site.url('/b', host));
+    }
+    for (const [link, clean] of [
+      ['#link', '/x?id=1'],
+      // Here the redirect brings the tracker, not the click.
+      ['#mail', '/a?id=1'],
+    ] as const) {
+      // The same page again, without going back: nothing but the click says it is a person.
+      for (let i = 0; i < 5; i++) {
+        const before = site.addresses.length;
+        await tab.locator(link).click();
+        // The address stays the same, so only the site can tell that it was asked again.
+        await expect.poll(() => site.addresses.slice(before)).toContain(clean);
+        await tab.waitForURL(site.url(clean, host));
+      }
+      await tab.goto(site.url('/b', host));
+    }
+    expect(site.addresses.filter((x) => x.includes('utm') && !x.startsWith('/to'))).toEqual([]);
+  });
+
 test('the popup can leave a site alone, and undo it', async ({ context, worker, site, popup }) => {
   const tab = await open(context, site.url('/a'));
   await browseClean(await popup(tab));

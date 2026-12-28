@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-28)
 
+- A page that puts a tracker back with another address each time no longer reloads forever.
+- Opening the same link several times in a row no longer makes Tab Tender stop cleaning that site.
+- The Tidy panel says when a site is left alone because it keeps putting trackers back, and can clean it again.
 - Copying links in the Tidy panel counts in the totals.
 - Pasted Markdown links and lists without spaces are split correctly, and file names are no longer taken for links.
 - An address with an empty part (`&&`) is left as it is in Chromium.

@@ -46,7 +46,7 @@ in this folder, made by `npm run screenshots`.
 | `idle` | Hold refreshes while the screen is locked or, if chosen, nobody is at the computer. |
 | `favicon` | Show site icons in the popup from the browser's own cache. |
 | `declarativeNetRequestWithHostAccess` and optional website access | Only if the user turns on cleaning while browsing: removes known tracking parameters from the address of pages being opened. |
-| `webRequest` | Counts what the rules above removed, by comparing the address asked for with the one sent, and notices a site that keeps putting a parameter back. Only watches; nothing is blocked or read from pages. |
+| `webRequest` | Counts what the rules above removed, by comparing the address asked for with the one sent, and notices a site that keeps putting a parameter back, using a header that says whether a person opened the page. Only watches; nothing is blocked or read from pages. |
 | `scripting` and optional website access | Only if the user turns on the safeguard for unsent text: checks whether a field was changed or a video is playing, in tabs that have a timer or that the user asks to close. Returns yes or no. |
 
 **Data use:** none collected. **Remote code:** none. **Privacy policy:**
