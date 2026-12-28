@@ -1,0 +1,181 @@
+import type { Page, Worker } from '@playwright/test';
+import { cleanRules } from '../../src/core/clean-rules.ts';
+import type { Settings } from '../../src/core/types.ts';
+import { api, expect, open, test, type Site } from './fixtures.ts';
+
+test.use({ pageAccess: true });
+
+/** Settings must go through the background here, because it installs the browser's rules. */
+async function browseClean(ui: Page, cleaning: Partial<Settings['cleaning']> = {}): Promise<void> {
+  const patch = { cleaning: { auto: true, ...cleaning } };
+  expect(await api(ui, 'patchSettings', { patch })).toMatchObject({ ok: true });
+}
+const cleaned = (worker: Worker): Promise<unknown> =>
+  worker.evaluate(async () => (await chrome.storage.local.get('cleaned'))['cleaned']);
+const panel = async (popup: (tab: Page) => Promise<Page>, tab: Page): Promise<Page> => {
+  const ui = await popup(tab);
+  await ui.getByRole('tab', { name: 'Tidy' }).click();
+  return ui;
+};
+const visit = async (tab: Page, site: Site, path: string): Promise<string> => {
+  await tab.goto(site.url(path));
+  return tab.url().replace(site.url(''), '');
+};
+
+test('the browser accepts every rule', async ({ context, worker, site, popup }) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await browseClean(ui, { extraParams: ['ref', 'promo_*'], leaveAlone: ['shop.com/a/*/b'] });
+  const options = { extraParams: ['ref', 'promo_*'], leaveAlone: ['shop.com/a/*/b'] };
+  const installed = await worker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
+  expect(installed).toHaveLength(cleanRules(options, false).length);
+  await api(ui, 'patchSettings', { patch: { cleaning: { auto: false } } });
+  expect(await worker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules())).toEqual([]);
+});
+
+test('cleans an address before the site sees it', async ({ context, worker, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  const ui = await popup(tab);
+  await browseClean(ui, { extraParams: ['ref', 'promo_*'], history: true });
+  const dirty = '/a?utm_source=x&q=a%20b+c&promo_a=1&utm_medium=y&sig=A%2Bb%3D&fbclid=1&ref=2#top';
+  expect(await visit(tab, site, dirty)).toBe('/a?q=a%20b+c&sig=A%2Bb%3D#top');
+  expect(site.addresses.filter((x) => /utm|promo|fbclid|ref/.test(x))).toEqual([]);
+
+  await expect.poll(() => cleaned(worker)).toMatchObject({ links: 1, trackers: 5 });
+  expect(await cleaned(worker)).toMatchObject({
+    history: [{ from: site.url(dirty), to: site.url('/a?q=a%20b+c&sig=A%2Bb%3D#top') }],
+  });
+});
+
+test('cleans where a redirect leads, and a clicked link', async ({ context, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  expect(await visit(tab, site, '/to?utm_foo=1&id=1')).toBe('/a?id=1');
+  await tab.locator('#link').click();
+  await tab.waitForURL(site.url('/x?id=1'));
+  expect(site.addresses.filter((x) => x.startsWith('/a?utm') || x.startsWith('/x?id=1&'))).toEqual([]);
+});
+
+test('changes nothing while it is off, for sent forms, and for sites left alone', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const tab = await open(context, site.url('/a'));
+  expect(await visit(tab, site, '/a?utm_source=1')).toBe('/a?utm_source=1');
+  const ui = await popup(tab);
+  await browseClean(ui, { leaveAlone: ['127.0.0.1/alone'] });
+  expect(await visit(tab, site, '/alone?utm_source=1')).toBe('/alone?utm_source=1');
+  expect(await visit(tab, site, '/a?wsdl&fbclid=1')).toBe('/a?wsdl&fbclid=1');
+  await tab.evaluate(() => {
+    const form = document.querySelector('form')!;
+    form.method = 'post';
+    form.action = '/sent?utm_source=1';
+    form.submit();
+  });
+  await tab.waitForURL(site.url('/sent?utm_source=1'));
+  expect(await cleaned(worker)).toBeUndefined();
+});
+
+test('gives up on a site that puts the parameter back', async ({ context, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  // The first visit may still end in the browser's error page; the next one must work.
+  await tab.goto(site.url('/insists')).catch(() => undefined);
+  await expect.poll(() => visit(tab, site, '/insists').catch(() => 'error')).toBe('/insists?fbclid=again');
+});
+
+test('the popup can leave a site alone, and undo it', async ({ context, worker, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  const ui = await panel(popup, tab);
+  await ui.getByRole('button', { name: "Don't clean this site" }).click();
+  await expect(ui.getByText('Not cleaning links here.')).toBeVisible();
+  // The popup shows a change the moment it is stored, just before the browser has the new rules.
+  await expect.poll(() => visit(tab, site, '/b?utm_source=1')).toBe('/b?utm_source=1');
+  await ui.getByRole('button', { name: 'Undo' }).click();
+  await expect(ui.getByText('Cleaning links here.', { exact: true })).toBeVisible();
+  await expect.poll(() => visit(tab, site, '/b?utm_source=1')).toBe('/b');
+  await expect.poll(() => cleaned(worker)).toMatchObject({ history: [] });
+});
+
+test('cleans pasted links and copies them', async ({ context, worker, site, popup }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const ui = await panel(popup, await open(context, site.url('/a')));
+  await ui.getByLabel('Clean links from a text').fill('Hello');
+  await expect(ui.getByText('No web link found.')).toBeVisible();
+  await ui
+    .getByLabel('Clean links from a text')
+    .fill('Read https://e.com/a?utm_source=x&id=1, then\nhttps://youtu.be/abc?si=2');
+  await expect(ui.getByText('Removes 2 trackers')).toBeVisible();
+  await ui.getByRole('button', { name: 'Copy 2 links' }).click();
+  await expect(ui.getByText('Copied 2 links')).toBeVisible();
+  expect(await ui.evaluate(() => navigator.clipboard.readText())).toBe(
+    'https://e.com/a?id=1\nhttps://youtu.be/abc',
+  );
+  await expect.poll(() => cleaned(worker)).toMatchObject({ links: 2, trackers: 2, history: [] });
+});
+
+test('settings: the list appears, is copied from, and goes when switched off', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  const page = await open(context, `chrome-extension://${new URL(worker.url()).host}/options.html`);
+  await expect(page.getByLabel('Also clean addresses while I browse')).toBeChecked();
+  await page.getByLabel('Keep a list of cleaned links').check();
+  await expect(page.getByText('Links you clean from now on appear here.')).toBeVisible();
+  await visit(tab, site, '/a?utm_source=1&id=7');
+  await expect(page.locator('.cleaned li')).toHaveCount(1);
+  await expect(page.locator('.cleaned li')).toContainText('Removed: utm_source');
+  await expect(page.locator('#cleaned-totals')).toHaveText('1 link cleaned · 1 tracker removed');
+  await page.getByLabel('Keep a list of cleaned links').uncheck();
+  await expect(page.locator('.cleaned li')).toHaveCount(0);
+  expect(await cleaned(worker)).toMatchObject({ links: 1, history: [] });
+  await page.getByRole('button', { name: 'Clear list and totals' }).click();
+  await expect(page.locator('#cleaned-totals')).toHaveText('0 links cleaned · 0 trackers removed');
+});
+
+test('the menu opens a clean link next to its page', async ({ context, worker, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await popup(tab);
+  await worker.evaluate(async (link) => {
+    const page = (await chrome.tabs.query({})).find((t) => t.url?.endsWith('/a'))!;
+    const clicked = chrome.contextMenus.onClicked as unknown as {
+      dispatch(info: object, tab: object): void;
+    };
+    clicked.dispatch({ menuItemId: 'open-link', linkUrl: link }, page);
+  }, site.url('/x?id=1&utm_source=mail'));
+  await expect.poll(() => context.pages().map((p) => p.url())).toContain(site.url('/x?id=1'));
+});
+
+test('access that was asked for cleaning switches on cleaning, and nothing else', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  const granted = (): Promise<void> =>
+    worker.evaluate(() => {
+      const event = chrome.permissions.onAdded as unknown as { dispatch(p: object): void };
+      event.dispatch({ origins: ['http://*/*', 'https://*/*'] });
+    });
+  const on = (): Promise<unknown> =>
+    worker.evaluate(async () => {
+      const { settings: s } = await chrome.storage.local.get<{ settings: Settings }>('settings');
+      return [s.cleaning.auto, s.guards.typing];
+    });
+  // Given in the browser's own settings, for no reason we know.
+  await granted();
+  await api(ui, 'expectAccess', { purpose: 'cleaning' });
+  expect(await on()).toEqual([false, false]);
+  await granted();
+  await expect.poll(on).toEqual([true, false]);
+  await api(ui, 'expectAccess', { purpose: 'typing' });
+  await granted();
+  await expect.poll(on).toEqual([true, true]);
+});

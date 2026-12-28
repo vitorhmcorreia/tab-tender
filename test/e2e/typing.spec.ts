@@ -14,11 +14,11 @@ async function watched(worker: Worker, tab: Page, ui: Page): Promise<void> {
 const isWatched = (worker: Worker, url: string): Promise<boolean> =>
   worker.evaluate(async (u) => {
     const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!;
-    const [frame] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id! },
-      func: () => '__tabTender' in globalThis,
-    });
-    return frame!.result ?? false;
+    // A page that is just reloading can't answer. Then it isn't watched yet.
+    const [frame] = await chrome.scripting
+      .executeScript({ target: { tabId: tab.id! }, func: () => '__tabTender' in globalThis })
+      .catch(() => []);
+    return frame?.result ?? false;
   }, url);
 
 for (const field of ['#name', '#note', '#rich']) {

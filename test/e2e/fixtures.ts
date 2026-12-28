@@ -11,6 +11,8 @@ export interface Site {
   url(path: string): string;
   /** How often a path was requested. */
   hits(path: string): number;
+  /** Everything requested, with parameters. */
+  addresses: string[];
 }
 
 interface Fixtures {
@@ -49,27 +51,27 @@ export const test = base.extend<Fixtures>({
     await context.close();
   },
   worker: async ({ context }, use) => {
-    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    // `ready` in the background has run once this is set.
-    await worker.evaluate(async () => {
-      while (!(await chrome.storage.session.get('startedAt'))['startedAt'])
-        await new Promise((r) => setTimeout(r, 20));
-    });
+    const worker = await background(context);
     await setSettings(worker, () => undefined);
     await use(worker);
   },
   site: async ({}, use) => {
     const hits = new Map<string, number>();
+    const addresses: string[] = [];
     const server: Server = createServer((req, res) => {
-      const { pathname } = new URL(req.url!, 'http://x');
+      const { pathname, search, searchParams } = new URL(req.url!, 'http://x');
+      addresses.push(req.url!);
       hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
+      const goTo = (location: string) => res.writeHead(302, { location }).end();
+      if (pathname === '/to') return goTo(`/a${search}`);
+      if (pathname === '/insists' && !searchParams.has('fbclid')) return goTo('/insists?fbclid=again');
       res.setHeader('content-type', 'text/html');
       res.end(`<title>Page ${pathname}</title><form><input id="name"><textarea id="note"></textarea><button>Go</button></form>
         <div id="rich" contenteditable></div><a id="link" href="/x?id=1&utm_source=mail">link</a>`);
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
-    await use({ url: (p) => `http://127.0.0.1:${port}${p}`, hits: (p) => hits.get(p) ?? 0 });
+    await use({ url: (p) => `http://127.0.0.1:${port}${p}`, hits: (p) => hits.get(p) ?? 0, addresses });
     server.closeAllConnections();
     server.close();
   },
@@ -85,6 +87,16 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect } from '@playwright/test';
+
+/** The background, once it has started. Before that it would overwrite a state set from outside. */
+export async function background(context: BrowserContext): Promise<Worker> {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  await worker.evaluate(async () => {
+    while (!(await chrome.storage.session.get('startedAt'))['startedAt'])
+      await new Promise((r) => setTimeout(r, 20));
+  });
+  return worker;
+}
 
 export async function open(context: BrowserContext, url: string): Promise<Page> {
   const page = await context.newPage();

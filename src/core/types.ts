@@ -38,6 +38,10 @@ export interface Settings {
     closeAfter: boolean;
   };
   cleaning: {
+    /** Clean addresses while browsing. Needs access to web pages. */
+    auto: boolean;
+    /** Keep a list of the links that were cleaned. */
+    history: boolean;
     /** Extra parameters to strip everywhere; a trailing `*` matches a prefix. */
     extraParams: string[];
     /** URL patterns whose links are never cleaned. */

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (2026-12-28)
+
+- Clean addresses while you browse, before the site sees the trackers. Off until you turn it on, because it needs access
+  to websites. The popup can leave a site alone.
+- "Open clean link in a new tab" in the right-click menu of links.
+- Paste a text into the Tidy panel to get its links back clean.
+- Totals of cleaned links and removed trackers and, if you want it, a list of the last 100.
+- More e-mail and shop trackers are recognised (Klaviyo, Listrak, Springbot, Adobe).
+
 ## 0.1.1 (2026-12-28)
 
 - Undoing a save updates the Save panel at once. Before, it could say "Nothing to save" until the popup was reopened.

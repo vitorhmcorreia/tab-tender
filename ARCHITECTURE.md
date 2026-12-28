@@ -21,7 +21,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | Folder | Contents |
 | --- | --- |
 | `src/core/` | All rules and decisions as pure functions: intervals, URL patterns, link cleaning, scheduling, save planning, duplicates, settings validation. No browser API, so all of it is unit-tested directly. |
-| `src/background/` | Browser events, the refresh engine, bookmarks, menus, badge, clipboard. |
+| `src/background/` | Browser events, the refresh engine, bookmarks, menus, badge, clipboard, and the rules for cleaning while browsing. |
 | `src/shared/` | Typed messages between pages and background, storage readers, translations. |
 | `src/popup/`, `src/options/`, `src/ui/` | The two pages, and the small DOM toolkit and theme they share. |
 | `src/content/typing-guard.ts` | Injected into tabs with a timer, and into tabs about to be closed (D24), and only when the typing safeguard is on. |
@@ -49,6 +49,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `settings` | `Settings` in `core/types.ts` |
 | `state` | `TimerState`: `timers`, `orphans` (timers whose tab is gone), `pausedAt` |
 | `lastIntervalSec` | The interval the keyboard shortcut uses |
+| `cleaned` | `Cleaned` in `core/cleaned.ts`: totals, and the list of cleaned links if it is on |
 
 `storage.session`, cleared when the browser closes:
 
@@ -58,6 +59,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `attention` | The tab being viewed, and when others were last left |
 | `audible`, `typing` | Per tab: when sound last started or stopped; whether there is unsent text |
 | `undo` | What the last save or close needs to be undone |
+| `accessFor` | While the browser asks for website access: which feature wanted it |
 
 The popup keeps two small things in its own `localStorage`: the panel last used, and a "Not now" to the typing
 safeguard.
@@ -132,6 +134,25 @@ folder only if it is empty, and reopens closed tabs with their pin state, positi
 `core/trackers.ts`: general parameters, and per-site ones that are only safe to remove there. `pageKey()` builds on it
 to decide whether two tabs show the same page.
 
+**While browsing** (D29, D30) the browser cleans by itself. `core/clean-rules.ts` turns the same list and the user's
+additions into `declarativeNetRequest` rules, and `background/cleaner.ts` installs them whenever these settings change
+or a new version arrives. From strongest to weakest:
+
+| Priority | Rule |
+| --- | --- |
+| 100 | Leave a site alone that keeps adding a parameter back. Lasts until the browser closes |
+| 5 | Leave alone what the user excluded |
+| 4 | Cut out families (`utm_*`) and Amazon's `/ref=…` with a regular expression |
+| 3 | Chromium only: stop here if a parameter has no value |
+| 2, 1 | Remove plain names: the site's and the general ones, or only the general ones |
+
+The browser looks at the address again after each change, until no rule matches. Two limits shape the rules: Firefox
+stops at the first match, so a rule may only match if it changes something; Chromium allows regular expressions of only
+about ten names.
+
+To know what was cleaned, the background compares the address asked for with the one sent, using `webRequest` events.
+Chromium reports only the first of several changes, so the steps in between aren't used.
+
 ## Differences between browsers
 
 | | Chromium | Firefox |
@@ -141,6 +162,7 @@ to decide whether two tabs show the same page.
 | Site icons | `_favicon/`, from the browser's cache | inline in the tab data |
 | Opening a large set | five at a time | tabs that load when first viewed |
 | Menu on the tab strip | not available | yes |
+| Cleaning next to a parameter without a value | plain names are left in | everything is removed |
 
 `__FIREFOX__` is set at build time and the other browser's code is removed, so each package holds only what it can run.
 
@@ -149,7 +171,7 @@ to decide whether two tabs show the same page.
 | Command | What it covers |
 | --- | --- |
 | `npm test` | `core/` and the texts |
-| `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers; holds for viewing, sound, no connection, typing and silent video; rules, saving, undo, shortcuts, menus, the background being stopped, a browser restart |
+| `npm run test:chromium` | The built extension in Chromium with a local web server that counts requests: timers; holds for viewing, sound, no connection, typing and silent video; rules, saving, undo, shortcuts, menus, cleaning while browsing, the background being stopped, a browser restart |
 | `npm run test:firefox` | The main paths in Firefox |
 
 The locked and away holds are covered by unit tests only, because a test can't lock the computer. The lost
@@ -158,3 +180,5 @@ need sound write the stored fact directly.
 
 To avoid waiting, the browser tests move a timer's `dueAt` into the past instead of changing the clock. The typing tests
 use a copy of the build with website access already granted, because a test can't click the browser's permission prompt.
+The cleaning tests do the same, in both browsers. The unit tests run the rules through a small copy of the browser's
+engine and compare the result with `cleanUrl()`.

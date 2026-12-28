@@ -32,7 +32,12 @@ export function paramMatcher(names: readonly string[]): (name: string) => boolea
 }
 
 const isGlobal = paramMatcher(GLOBAL_PARAMS);
-const siteRules = SITE_TRACKERS.map((s) => ({ ...s, test: paramMatcher(s.params) }));
+const siteRules = SITE_TRACKERS.map((s) => ({
+  host: new RegExp(`^${s.host}$`),
+  path: s.path === undefined ? null : new RegExp(`^${s.path}$`),
+  lastPart: s.lastPart === undefined ? null : new RegExp(`/${s.lastPart}[^/]*/?$`),
+  test: paramMatcher(s.params),
+}));
 
 /**
  * Removes known tracking parameters and leaves every other byte as it was.
@@ -67,7 +72,7 @@ export function cleanUrl(url: string, options: CleanOptions = {}): CleanResult {
   let query = queryAt === -1 ? '' : beforeHash.slice(queryAt);
 
   for (const s of sites) {
-    const suffix = s.pathSuffix?.exec(base);
+    const suffix = s.lastPart?.exec(base);
     if (suffix) {
       removed.push(decode(suffix[0].replaceAll('/', '')));
       base = base.slice(0, suffix.index);

@@ -62,6 +62,8 @@ Consequence: the list is shorter, so users can add their own parameters and excl
 
 ## D8. Links are cleaned only when saved, copied or compared (2026-12-28)
 
+*Still the default. D29 adds cleaning while browsing as a choice.*
+
 Pages you visit are never changed. ClearURLs rewrites requests as they happen, and its issue tracker shows the cost:
 broken logins, documents and search results. Here the worst case is one imperfect saved link. It also means the
 extension needs no access to websites for this.
@@ -90,6 +92,8 @@ Considered: running a script in the current page (fails on browser pages and in 
 focus).
 
 ## D12. Website access is optional, and only for the typing safeguard (2026-12-28)
+
+*Since D29 it is also used for cleaning while browsing. Each use is switched on separately.*
 
 Noticing unsent text requires a script in the page. Everything else works without it, so it is off until the user turns
 it on and grants access. The script goes only into tabs with a timer or about to be closed (D24), answers yes or no, and
@@ -195,3 +199,44 @@ script that prints the terms from a private place, and the maintainer's pre-comm
 one. Anybody else who clones the repo gets an empty list, so nothing changes for them.
 
 Considered: listing the terms here (it would publish what it protects); a git-ignored list (lost with the next clone).
+
+## D29. Addresses can be cleaned while browsing, if the user turns it on (2026-12-28)
+
+This brings in the automatic mode of the maintainer's Link Sanitizer fork, so that one extension does both. It changes
+D8, whose concern was broken sites. What keeps that small: it is off by default; only the cautious list of D7 and D26 is
+used; sent forms are never touched; the popup can leave a site alone with one click; and parameters that sites add to
+their own address (`_rdr`, `guccounter`) are kept, because the site would add them again forever. If another site does
+that, it is left alone after the third time in ten seconds, until the browser closes.
+
+Website access is shared with the typing safeguard. The page that asks says what for, so granting it for one never
+switches on the other, and it is given back when neither needs it.
+
+## D30. The browser does the cleaning, from rules (2026-12-28)
+
+`declarativeNetRequest` changes the address before anything is sent, also after a redirect, and keeps the referrer. It
+doesn't need the background to be running.
+
+Considered: noticing the page load and sending the tab to the clean address, as the fork did. The request may already
+be on its way with its trackers, links that go through a redirect (most newsletters) aren't caught, and the referrer is
+lost. Catching clicks in every page, as Link Sanitizer 3.2 does: needs a script everywhere, delays each click, and
+misses links opened from other programs.
+
+Consequence: the rules can't do all that `cleanUrl` can. In Chromium, a parameter such as `fbclid` stays when the
+address also has one without a value (`?wsdl`), because the browser would rewrite that to `?wsdl=` (D9). Trackers after
+`#` stay too; they are never sent to the site.
+
+## D31. The list of cleaned links is off by default, the totals are not (2026-12-28)
+
+The list holds addresses that were visited, which nothing else here writes down. Totals are only numbers. The original
+address is kept with each entry, to get back to a page if cleaning broke it. Turning the list off deletes it.
+
+## D32. What was not taken from Link Sanitizer (2026-12-28)
+
+Version 3.1, on which the fork is based, and 3.2 were compared.
+
+- **Its list as it is.** 3.1 matches the beginning of names, so `si` also removes `size`, `site` and `signature`. 3.2
+  fixed that, but both remove names such as `campaign_id`, `partner_id` and `click_id` on every site, and 3.1 also
+  `ref`, `session_id` and `share`. Only names that belong to a known tracker were added. Anybody can add the others.
+- **Shortening with TinyURL.** It sends the link to another company, and Tab Tender makes no network requests.
+- **Case-sensitive matching, keeping the part after `#`, reading the clipboard on opening.** Settings for problems that
+  the way of cleaning here doesn't have, or a permission for one saved key press.

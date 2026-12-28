@@ -31,8 +31,21 @@ saving and restoring sets of tabs.
 
 - **Learned:** keep the original encoding of what stays; compare parameter names after decoding; some trackers come after
   `#`.
-- **Done differently:** it changes requests while you browse, and Tab Tender only changes links you save or copy (D8).
+- **Done differently:** it changes requests while you browse, and Tab Tender does that only if you turn it on (D8, D29).
   The rule list is our own (D7).
+
+## Link Sanitizer
+
+[modcoretech/link-sanitizer](https://github.com/modcoretech/link-sanitizer), and the maintainer's
+[fork](https://github.com/vitorhmcorreia/link-sanitizer) of its version 3.1. Its features moved into Tab Tender: cleaning
+while browsing, clean links from the menu, cleaning pasted links, and the list with totals. The code is new.
+
+- **Learned:** which names its list had and ours lacked; keep the original link next to the clean one.
+- **Done differently:** how addresses are cleaned while browsing (D30), and which names count as trackers (D32).
+- **Upstream since the fork:** 3.2 (October 2026) was read in full. Worth having were exact matching of names, which Tab
+  Tender already did, and a page for the history, which is now part of the settings. The rest is a new design, and
+  catching clicks in pages (D30). It lists HubSpot's `__hsfp`, `__hssc` and `__hstc` with one underscore, so those are
+  no longer removed there.
 
 ## Also read
 

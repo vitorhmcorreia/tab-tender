@@ -76,7 +76,7 @@ export const GLOBAL_PARAMS: readonly string[] = [
   '__hstc',
   '__hssc',
   '__hsfp',
-  'hsctatracking',
+  'hsCtaTracking',
   'hsa_*',
   'mkt_tok',
   '_kx',
@@ -93,6 +93,13 @@ export const GLOBAL_PARAMS: readonly string[] = [
   'nr_email_referer',
   '_bta_tid',
   '_bta_c',
+  '_ke',
+  'trk_contact',
+  'trk_module',
+  'trk_msg',
+  'trk_sid',
+  'redirect_log_mongo_id',
+  'redirect_mongo_id',
   // Publishers and web analytics
   'xtor',
   'at_medium',
@@ -103,29 +110,54 @@ export const GLOBAL_PARAMS: readonly string[] = [
   'ncid',
   'cmpid',
   'sc_cid',
+  's_cid',
   'guccounter',
   'guce_referrer',
   'guce_referrer_sig',
 ];
 
+/**
+ * Parameters that a site adds to its own address, often to notice that it has already
+ * redirected. Harmless to drop from a saved link. Dropped while the page loads, the site
+ * would add them again, forever.
+ */
+export const SITE_MARKERS: ReadonlySet<string> = new Set([
+  '_rdr',
+  '_rdc',
+  'guccounter',
+  'guce_referrer',
+  'guce_referrer_sig',
+  'towww',
+  'redig',
+  'rdt',
+  '_r',
+  'nd',
+  'originalsubdomain',
+]);
+
+/**
+ * `host`, `path` and `pathStart` are pieces of a regular expression, because the browser's
+ * own rules (`clean-rules.ts`) are built from them too. Keep to what RE2 understands.
+ */
 export interface SiteTrackers {
-  /** Matched against the hostname. */
-  host: RegExp;
-  /** When present, the rule only applies to these paths. */
-  path?: RegExp;
+  /** Matches the whole hostname. */
+  host: string;
+  /** Matches the whole path. When absent, any path will do. */
+  path?: string;
+  /** In the site's own spelling: `cleanUrl` ignores case, but the browser's rules don't. */
   params: readonly string[];
-  /** Removed from the end of the path. */
-  pathSuffix?: RegExp;
+  /** A last part of the path that starts like this is removed. */
+  lastPart?: string;
 }
 
 const TLD = '(?:com?\\.[a-z]{2}|[a-z]{2,3})';
 /** The site with any subdomain. */
-const site = (name: string): RegExp => new RegExp(`(?:^|\\.)${name}$`);
+const site = (name: string): string => `(?:[^/?#]*\\.)?${name}`;
 /**
  * Only the public site. Names such as `ref` and `tag` mean something else on
  * `console.aws.amazon.com` or `developers.facebook.com`.
  */
-const front = (name: string, sub = 'www|m'): RegExp => new RegExp(`^(?:(?:${sub})\\.)?${name}$`);
+const front = (name: string, sub = 'www|m'): string => `(?:(?:${sub})\\.)?${name}`;
 
 export const SITE_TRACKERS: readonly SiteTrackers[] = [
   {
@@ -156,21 +188,21 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'dib_tag',
       '_encoding',
       'content-id',
-      'linkcode',
-      'linkid',
+      'linkCode',
+      'linkId',
       'tag',
       'ascsubtag',
       'creative',
-      'creativeasin',
+      'creativeASIN',
       'camp',
       'social_share',
-      'starsleft',
-      'skiptwisterog',
+      'starsLeft',
+      'skipTwisterOG',
       'cv_ct_*',
       'spla',
       'aaxitk',
     ],
-    pathSuffix: /\/ref=[^/]*\/?$/,
+    lastPart: 'ref=',
   },
   {
     host: front(`ebay\\.${TLD}`),
@@ -202,11 +234,11 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'pdp_npi',
       'btsid',
       'ws_ab_test',
-      'curpageloguid',
+      'curPageLogUid',
       'utparam-url',
-      'srcsns',
-      'spreadtype',
-      'biztype',
+      'srcSns',
+      'spreadType',
+      'bizType',
       'social_params',
     ],
   },
@@ -223,7 +255,11 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'logging_key',
     ],
   },
-  { host: site('(?:x|twitter)\\.com'), path: /\/status\//, params: ['s', 't', 'ref_src', 'ref_url'] },
+  {
+    host: site('(?:x|twitter)\\.com'),
+    path: '/[^?#]*/status/[^?#]*',
+    params: ['s', 't', 'ref_src', 'ref_url'],
+  },
   {
     host: front('facebook\\.com', 'www|m|web|mbasic'),
     params: [
@@ -251,16 +287,16 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
     host: front('linkedin\\.com', 'www|m|[a-z]{2}'),
     params: [
       'trk',
-      'trackingid',
-      'refid',
+      'trackingId',
+      'refId',
       'lipi',
       'lici',
-      'midtoken',
-      'midsig',
-      'trkemail',
+      'midToken',
+      'midSig',
+      'trkEmail',
       'ebp',
       'rcm',
-      'originalsubdomain',
+      'originalSubdomain',
     ],
   },
   {
@@ -294,13 +330,13 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
   { host: site('medium\\.com'), params: ['source'] },
   { host: site('nytimes\\.com'), params: ['smid', 'smtyp'] },
   { host: site('imdb\\.com'), params: ['ref_', 'pf_rd_*'] },
-  { host: site('netflix\\.com'), params: ['trackid', 'tctx'] },
+  { host: site('netflix\\.com'), params: ['trackId', 'tctx'] },
   { host: site('bilibili\\.com'), params: ['spm_id_from', 'vd_source', 'from_source', 'from_spmid'] },
   { host: site('store\\.steampowered\\.com'), params: ['snr'] },
   { host: site('github\\.com'), params: ['notification_referrer_id', 'email_source', 'email_token'] },
   {
     host: site(`google\\.${TLD}`),
-    path: /^\/search$/,
+    path: '/search',
     params: [
       'ved',
       'ei',
@@ -327,9 +363,9 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
   },
   {
     host: site('bing\\.com'),
-    path: /^\/search$/,
+    path: '/search',
     params: [
-      'form',
+      'FORM',
       'qs',
       'sk',
       'sc',
@@ -340,7 +376,7 @@ export const SITE_TRACKERS: readonly SiteTrackers[] = [
       'ghpl',
       'pq',
       'lq',
-      'towww',
+      'toWww',
       'redig',
       'gs_lcrp',
     ],

@@ -1,4 +1,5 @@
-import { importSettings, normalizeSettings } from '../core/settings.ts';
+import { NOTHING_CLEANED } from '../core/cleaned.ts';
+import { importSettings, needsPageAccess, normalizeSettings } from '../core/settings.ts';
 import type { Settings } from '../core/types.ts';
 import { serve, type SettingsPatch, type TypingReport } from '../shared/messages.ts';
 import { readSettings, readState, toTabInfo } from '../shared/storage.ts';
@@ -7,9 +8,10 @@ import { paintBadges } from './badge.ts';
 import { closeWithUndo, listSets, openSet, save, undo } from './bookmarks.ts';
 import { PAGE_ACCESS } from '../shared/page-access.ts';
 import { noteAttention } from './attention.ts';
+import { noteCleaned, pageAsked, pageFailed, pageSent, type PageRequest, syncCleaning } from './cleaner.ts';
 import { ALARM, arm, tick } from './engine.ts';
 import { buildMenus, onMenuClick } from './menus.ts';
-import { updateSettings, writeTabFact } from './store.ts';
+import { updateCleaned, updateSettings, writeTabFact } from './store.ts';
 import {
   forgetTab,
   hasHeld,
@@ -54,6 +56,8 @@ const on =
 
 chrome.alarms.onAlarm.addListener(on(async (alarm) => (alarm.name === ALARM ? tick() : undefined)));
 chrome.runtime.onInstalled.addListener(on(buildMenus));
+// A new version can bring a new tracker list.
+chrome.runtime.onInstalled.addListener(on(async () => syncCleaning(await readSettings())));
 chrome.runtime.onStartup.addListener(on(buildMenus));
 
 // Each of these can end a hold: the user left the tab, came back, or the network returned.
@@ -108,18 +112,36 @@ chrome.commands.onCommand.addListener(
 );
 chrome.contextMenus.onClicked.addListener(on(onMenuClick));
 
+// Only watching: the cleaning is done by the browser. Works once there is access to pages.
+const PAGES: chrome.webRequest.RequestFilter = { urls: PAGE_ACCESS.origins, types: ['main_frame'] };
+/** Returns nothing: an answer would be a wish to block the request. */
+const asked = (details: PageRequest): undefined => {
+  pageAsked(details);
+};
+const sent = (details: PageRequest): void => {
+  const noting = pageSent(details);
+  if (noting) on(() => noting)();
+};
+chrome.webRequest.onBeforeRequest.addListener(asked, PAGES);
+chrome.webRequest.onSendHeaders.addListener(sent, PAGES);
+chrome.webRequest.onResponseStarted.addListener(sent, PAGES);
+chrome.webRequest.onErrorOccurred.addListener(pageFailed, PAGES);
+
 // Asking for access closes the popup in some browsers, so the answer is noticed here.
 chrome.permissions.onAdded.addListener(
   on(async () => {
     if (!(await chrome.permissions.contains(PAGE_ACCESS))) return;
-    await applySettings((s) => ({ ...s, guards: { ...s.guards, typing: true } }));
+    const { accessFor } = await chrome.storage.session.get('accessFor');
+    await chrome.storage.session.remove('accessFor');
+    if (accessFor === 'typing') await applySettings((s) => merge(s, { guards: { typing: true } }));
+    if (accessFor === 'cleaning') await applySettings((s) => merge(s, { cleaning: { auto: true } }));
   }),
 );
-// If page access is taken away, the switch must not keep claiming protection.
+// If page access is taken away, no switch may keep claiming that it works.
 chrome.permissions.onRemoved.addListener(
   on(async () => {
     if (await chrome.permissions.contains(PAGE_ACCESS)) return;
-    await updateSettings((s) => ({ ...s, guards: { ...s.guards, typing: false } }));
+    await applySettings((s) => merge(s, { guards: { typing: false }, cleaning: { auto: false } }));
   }),
 );
 
@@ -138,8 +160,11 @@ async function applySettings(change: (settings: Settings) => Settings): Promise<
   const { before, after } = await updateSettings(change);
   await syncAll(after, before);
   if (String(before.refresh.presetsSec) !== String(after.refresh.presetsSec)) await buildMenus();
-  // However the safeguard was turned off, the access it needed is given back.
-  if (before.guards.typing && !after.guards.typing) {
+  if (JSON.stringify(before.cleaning) !== JSON.stringify(after.cleaning)) await syncCleaning(after);
+  // Turning the list off also forgets what was on it.
+  if (before.cleaning.history && !after.cleaning.history) await updateCleaned((c) => ({ ...c, history: [] }));
+  // However they were turned off, the access they needed is given back.
+  if (needsPageAccess(before) && !needsPageAccess(after)) {
     await chrome.permissions.remove(PAGE_ACCESS).catch(() => false);
   }
   if (await hasHeld()) await tick();
@@ -178,6 +203,9 @@ serve({
     return { ok: imported !== null };
   }),
   resetSettings: after(() => applySettings(() => normalizeSettings({}))),
+  expectAccess: after(async (a) => chrome.storage.session.set({ accessFor: a.purpose })),
+  noteCleaned: after((a) => noteCleaned(a.links)),
+  clearCleaned: after(() => updateCleaned(() => NOTHING_CLEANED)),
   save: after(save),
   listSets: after(listSets),
   openSet: after((a) => openSet(a.id, a)),

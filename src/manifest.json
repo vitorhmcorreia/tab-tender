@@ -25,10 +25,12 @@
     "bookmarks",
     "clipboardWrite",
     "contextMenus",
+    "declarativeNetRequestWithHostAccess",
     "idle",
     "scripting",
     "storage",
-    "tabs"
+    "tabs",
+    "webRequest"
   ],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "incognito": "not_allowed",

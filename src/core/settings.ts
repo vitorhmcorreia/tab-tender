@@ -13,7 +13,8 @@ export const DEFAULT_SETTINGS: Settings = {
   guards: { typing: false, audio: true, viewing: true, locked: true, idle: false, offline: true },
   rules: [],
   save: { parentFolderId: null, skipPinned: true, cleanLinks: true, closeAfter: false },
-  cleaning: { extraParams: [], leaveAlone: [] },
+  // `auto` needs access to web pages, and `history` writes down addresses.
+  cleaning: { auto: false, history: false, extraParams: [], leaveAlone: [] },
 };
 
 type Loose = Record<string, unknown>;
@@ -71,6 +72,8 @@ export function normalizeSettings(input: unknown): Settings {
       closeAfter: bool(save['closeAfter'], d.save.closeAfter),
     },
     cleaning: {
+      auto: bool(cleaning['auto'], d.cleaning.auto),
+      history: bool(cleaning['history'], d.cleaning.history),
       extraParams: strings(cleaning['extraParams']).filter((p) => !/[\s&=#?]/.test(p) && p !== '*'),
       leaveAlone: strings(cleaning['leaveAlone']).filter((p) => parsePattern(p) !== null),
     },
@@ -107,6 +110,9 @@ function strings(input: unknown): string[] {
   return [...out].slice(0, 500);
 }
 
+/** Whether anything that is switched on needs access to web pages. */
+export const needsPageAccess = (s: Settings): boolean => s.guards.typing || s.cleaning.auto;
+
 const EXPORT_KIND = 'tab-tender-settings';
 
 export function exportSettings(settings: Settings): string {
@@ -124,6 +130,7 @@ export function importSettings(text: string, current: Settings): Settings | null
     next.save.parentFolderId = current.save.parentFolderId;
     // Page access is granted per browser, so it cannot be switched on by a file.
     next.guards.typing = next.guards.typing && current.guards.typing;
+    next.cleaning.auto = next.cleaning.auto && current.cleaning.auto;
     return next;
   } catch {
     return null;

@@ -549,7 +549,7 @@
     "message": "That isn't a web link."
   },
   "opt_clean_help": {
-    "message": "Removes parameters that only track you, such as utm_source and fbclid, and keeps the ones a page needs. It applies when you save or copy links. The pages you visit are never changed."
+    "message": "Removes parameters that only track you, such as utm_source and fbclid, and keeps the ones a page needs. It applies whenever you save or copy links."
   },
   "keys_none": {
     "message": "Not set"
@@ -646,5 +646,80 @@
   },
   "open_here_short": {
     "message": "Open"
+  },
+  "menu_open_link": {
+    "message": "Open clean link in a new tab"
+  },
+  "opt_auto": {
+    "message": "Also clean addresses while I browse"
+  },
+  "opt_auto_help": {
+    "message": "Trackers are removed before the page is asked for, so the site never sees them. Needs permission to access websites. If a site stops working, choose “Don't clean this site” in the popup's Tidy panel."
+  },
+  "opt_cleaned": {
+    "message": "Cleaned links"
+  },
+  "cleaned_links_one": {
+    "message": "$1 link cleaned"
+  },
+  "cleaned_links_other": {
+    "message": "$1 links cleaned"
+  },
+  "cleaned_trackers_one": {
+    "message": "$1 tracker removed"
+  },
+  "cleaned_trackers_other": {
+    "message": "$1 trackers removed"
+  },
+  "opt_history": {
+    "message": "Keep a list of cleaned links"
+  },
+  "opt_history_help": {
+    "message": "The last 100, only on this device. It holds addresses you visited, so it is off unless you want it. Turning it off deletes the list."
+  },
+  "cleaned_none": {
+    "message": "Links you clean from now on appear here."
+  },
+  "cleaned_copy": {
+    "message": "Copy"
+  },
+  "cleaned_copy_named": {
+    "message": "Copy $1"
+  },
+  "cleaned_original": {
+    "message": "Copy original"
+  },
+  "cleaned_original_named": {
+    "message": "Copy the original link, $1"
+  },
+  "cleaned_clear": {
+    "message": "Clear list and totals"
+  },
+  "auto_on": {
+    "message": "Cleaning links here."
+  },
+  "auto_left": {
+    "message": "Not cleaning links here."
+  },
+  "auto_leave": {
+    "message": "Don't clean this site"
+  },
+  "auto_resume": {
+    "message": "Clean it again"
+  },
+  "toast_left_alone": {
+    "message": "$1 will be left alone."
+  },
+  "toast_cleaned_again": {
+    "message": "$1 will be cleaned again."
+  },
+  "paste_title": {
+    "message": "Clean links from a text"
+  },
+  "paste_placeholder": {
+    "message": "Paste one link or many"
+  },
+  "paste_none": {
+    "message": "No web link found."
   }
 }

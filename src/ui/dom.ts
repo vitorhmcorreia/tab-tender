@@ -51,7 +51,9 @@ export function icon(name: keyof typeof ICONS): SVGSVGElement {
 export function render(root: HTMLElement, ...content: (Child | Child[])[]): void {
   const active = document.activeElement;
   const id = active instanceof HTMLElement && root.contains(active) ? active.id : '';
-  const cursor = active instanceof HTMLInputElement && active.type === 'text' ? active.selectionStart : null;
+  const isText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
+    el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === 'text');
+  const cursor = isText(active) ? active.selectionStart : null;
   const scrolls = new Map(
     [...root.querySelectorAll<HTMLElement>('[data-scroll]')].map((el) => [
       el.dataset['scroll'],
@@ -64,7 +66,7 @@ export function render(root: HTMLElement, ...content: (Child | Child[])[]): void
   if (!id) return;
   const next = document.getElementById(id);
   next?.focus({ preventScroll: true });
-  if (cursor !== null && next instanceof HTMLInputElement) next.setSelectionRange(cursor, cursor);
+  if (cursor !== null && isText(next)) next.setSelectionRange(cursor, cursor);
 }
 
 export function checkbox(

@@ -1,3 +1,4 @@
+import { type Cleaned, NOTHING_CLEANED } from '../core/cleaned.ts';
 import { formatInterval, parseInterval } from '../core/interval.ts';
 import { exportSettings, MAX_PRESETS } from '../core/settings.ts';
 import type { Rule, RuleAction, Settings, TabInfo } from '../core/types.ts';
@@ -5,14 +6,15 @@ import { cleanUrl } from '../core/url-clean.ts';
 import { matchesPattern, parsePattern } from '../core/url-match.ts';
 import { isFirefox, plural, t, type MessageKey } from '../shared/i18n.ts';
 import { call, type SettingsPatch } from '../shared/messages.ts';
-import { PAGE_ACCESS } from '../shared/page-access.ts';
-import { queryTabs, readSettings } from '../shared/storage.ts';
+import { requestPageAccess } from '../shared/page-access.ts';
+import { queryTabs, readCleaned, readSettings } from '../shared/storage.ts';
 import { checkbox, h, iconButton, localizePage, render, toast } from '../ui/dom.ts';
 
 let settings: Settings;
 let tabs: TabInfo[] = [];
 let folders: { id: string; label: string }[] = [];
 let shortcuts: chrome.commands.Command[] = [];
+let cleaned: Cleaned = NOTHING_CLEANED;
 const draft = { pattern: '', action: 'refresh' as RuleAction, interval: '5m', error: '' };
 let tried = '';
 
@@ -31,11 +33,12 @@ async function patch(change: SettingsPatch, deleted?: { text: string; undo: () =
 }
 
 async function load(): Promise<void> {
-  [settings, tabs, folders, shortcuts] = await Promise.all([
+  [settings, tabs, folders, shortcuts, cleaned] = await Promise.all([
     readSettings(),
     queryTabs({}),
     readFolders(),
     chrome.commands.getAll(),
+    readCleaned(),
   ]);
   draw();
 }
@@ -60,6 +63,7 @@ function draw(): void {
   render(section('rules'), rules());
   render(section('saving'), saving());
   render(section('cleaning'), cleaning());
+  render(section('cleaned'), cleanedLinks());
   render(section('shortcuts'), keys());
   render(section('backup'), backup());
   render(
@@ -76,7 +80,7 @@ function refreshing(): HTMLElement[] {
     const help = chrome.i18n.getMessage(`guard_${name}_help`);
     const set = async (value: boolean): Promise<void> => {
       // Must be the first thing after the click, or the browser refuses to ask.
-      if (name === 'typing' && value && !(await chrome.permissions.request(PAGE_ACCESS))) {
+      if (name === 'typing' && value && !(await requestPageAccess('typing'))) {
         toast(t('guard_denied'));
         draw();
         return;
@@ -384,6 +388,13 @@ function cleaning(): HTMLElement[] {
   return [
     h('h2', {}, t('opt_clean')),
     h('p', { class: 'muted' }, t('opt_clean_help')),
+    checkbox(
+      'clean-auto',
+      t('opt_auto'),
+      settings.cleaning.auto,
+      (value) => void setAuto(value),
+      t('opt_auto_help'),
+    ),
     h(
       'div',
       { class: 'field' },
@@ -404,6 +415,108 @@ function cleaning(): HTMLElement[] {
     ),
     lines('extraParams', 'opt_extra', 'opt_extra_help', 'ref\npromo_*'),
     lines('leaveAlone', 'opt_leave', 'opt_leave_help', 'example.com'),
+  ];
+}
+
+async function setAuto(auto: boolean): Promise<void> {
+  // Must be the first thing after the click, or the browser refuses to ask.
+  if (auto && !(await requestPageAccess('cleaning'))) {
+    toast(t('guard_denied'));
+    draw();
+    return;
+  }
+  await patch({ cleaning: { auto } });
+}
+
+function cleanedLinks(): (HTMLElement | null)[] {
+  const { history } = cleaned;
+  const time = new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  const copy = async (url: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(plural('toast_copied', 1));
+    } catch (error) {
+      toast(t('toast_failed', String(error)));
+    }
+  };
+  return [
+    h('h2', {}, t('opt_cleaned')),
+    h(
+      'p',
+      { id: 'cleaned-totals' },
+      plural('cleaned_links', cleaned.links),
+      ' · ',
+      plural('cleaned_trackers', cleaned.trackers),
+    ),
+    checkbox(
+      'clean-history',
+      t('opt_history'),
+      settings.cleaning.history,
+      (on) => void patch({ cleaning: { history: on } }),
+      t('opt_history_help'),
+    ),
+    history.length
+      ? h(
+          'ol',
+          { class: 'cleaned', 'data-scroll': 'cleaned' },
+          history.map((l, i) =>
+            h(
+              'li',
+              {},
+              h(
+                'div',
+                {},
+                h('code', {}, l.to),
+                h('small', {}, `${time.format(l.at)} · ${t('opt_try_removed', l.removed.join(', '))}`),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'link',
+                  id: `cleaned-copy-${i}`,
+                  'aria-label': t('cleaned_copy_named', l.to),
+                  onclick: () => void copy(l.to),
+                },
+                t('cleaned_copy'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'link',
+                  id: `cleaned-original-${i}`,
+                  title: l.from,
+                  'aria-label': t('cleaned_original_named', l.from),
+                  onclick: () => void copy(l.from),
+                },
+                t('cleaned_original'),
+              ),
+            ),
+          ),
+        )
+      : settings.cleaning.history
+        ? h('p', { class: 'muted' }, t('cleaned_none'))
+        : null,
+    cleaned.links
+      ? h(
+          'div',
+          {},
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'button',
+              id: 'cleaned-clear',
+              onclick: () => void call('clearCleaned', {}).then(load),
+            },
+            t('cleaned_clear'),
+          ),
+        )
+      : null,
   ];
 }
 
@@ -529,5 +642,10 @@ void load().then(() => {
   // The popup can change settings too. Don't redraw over something being typed.
   chrome.storage.onChanged.addListener((changes) => {
     if (changes['settings'] && !document.hasFocus()) void load();
+    if (changes['cleaned'])
+      void readCleaned().then((now) => {
+        cleaned = now;
+        render(section('cleaned'), cleanedLinks());
+      });
   });
 });

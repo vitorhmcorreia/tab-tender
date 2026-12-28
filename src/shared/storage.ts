@@ -1,3 +1,4 @@
+import { type Cleaned, NOTHING_CLEANED } from '../core/cleaned.ts';
 import { EMPTY_STATE } from '../core/schedule.ts';
 import { normalizeSettings } from '../core/settings.ts';
 import type { Settings, TabInfo, Timer, TimerState } from '../core/types.ts';
@@ -29,6 +30,11 @@ export async function readSettings(): Promise<Settings> {
 export async function readState(): Promise<TimerState> {
   const { state } = await chrome.storage.local.get('state');
   return state ? { ...EMPTY_STATE, ...(state as TimerState) } : EMPTY_STATE;
+}
+
+export async function readCleaned(): Promise<Cleaned> {
+  const { cleaned } = await chrome.storage.local.get('cleaned');
+  return { ...NOTHING_CLEANED, ...(cleaned as Cleaned | undefined) };
 }
 
 export async function readUndo(): Promise<UndoRecord | null> {

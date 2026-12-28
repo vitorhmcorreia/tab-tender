@@ -1,7 +1,10 @@
+import type { CleanedLink } from '../core/cleaned.ts';
 import type { Settings, Timer } from '../core/types.ts';
 
 /** `null` means every window. */
 export type Scope = number | null;
+
+export type AccessFor = 'typing' | 'cleaning';
 
 export interface SaveRequest {
   scope: Scope;
@@ -47,6 +50,10 @@ export interface Api {
   patchSettings(arg: { patch: SettingsPatch }): void;
   importSettings(arg: { text: string }): { ok: boolean };
   resetSettings(arg: Record<string, never>): void;
+  /** What the access that is about to be asked for will be used for. */
+  expectAccess(arg: { purpose: AccessFor | null }): void;
+  noteCleaned(arg: { links: CleanedLink[] }): void;
+  clearCleaned(arg: Record<string, never>): void;
   save(arg: SaveRequest): SaveResult;
   listSets(arg: Record<string, never>): { folder: string | null; sets: SavedSet[] };
   openSet(arg: { id: string; newWindow: boolean; windowId: number }): { opened: number; failed: number };

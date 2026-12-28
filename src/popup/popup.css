@@ -75,6 +75,9 @@ h2 {
   display: grid;
   gap: 8px;
 }
+.banner .link {
+  flex: none;
+}
 .banner {
   display: flex;
   justify-content: space-between;
@@ -253,6 +256,15 @@ button.title:hover {
 }
 .box label {
   cursor: pointer;
+}
+textarea {
+  resize: vertical;
+}
+.pasted {
+  max-height: 104px;
+}
+.pasted > li {
+  min-height: 26px;
 }
 .tag {
   color: var(--accent);

@@ -16,6 +16,8 @@ contact that website, exactly as if you had done it.
 - Until the browser closes: which tab you are viewing and when you left others in the last ten minutes, by number and
   not by address; which tabs played sound or hold unsent text; and what is needed to undo your last save or close,
   including the addresses of the closed tabs.
+- How many links were cleaned and how many trackers were removed. If you turn on "Keep a list of cleaned links", also the
+  last 100 of those links, before and after cleaning. Turning it off deletes the list, and you can clear it at any time.
 - Saved sets are ordinary bookmarks. If you sync bookmarks with your browser account, they sync too.
 
 **Optional access to websites**
@@ -23,7 +25,11 @@ contact that website, exactly as if you had done it.
 If you turn on "It has text I haven't sent", the extension asks for access to websites. It then runs a small script in
 tabs that have a timer, and in tabs you ask it to close at that moment, to find out whether a field was changed or a
 video is playing. Only "yes" or "no" leaves the page. What you type is never stored or sent. Turning the option off, or
-resetting the settings, gives the access back.
+resetting the settings, gives the access back, unless the option below still needs it.
+
+If you turn on "Also clean addresses while I browse", it asks for the same access. The browser then removes trackers from
+the address of each page you open, before asking the website for it. The extension sees these addresses in order to
+count what was removed. It stores them only in the list described above, and only if you turned that on.
 
 **Private windows**
 

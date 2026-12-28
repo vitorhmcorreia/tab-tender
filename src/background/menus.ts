@@ -1,7 +1,7 @@
 import { formatInterval } from '../core/interval.ts';
 import { isFirefox, t } from '../shared/i18n.ts';
 import { readSettings } from '../shared/storage.ts';
-import { copyLink, neverRefreshSite, saveWindow, startTimer, stopTimer } from './actions.ts';
+import { copyLink, openLink, neverRefreshSite, saveWindow, startTimer, stopTimer } from './actions.ts';
 
 const EVERY = 'every:';
 let building: Promise<void> = Promise.resolve();
@@ -31,10 +31,8 @@ async function build(): Promise<void> {
   add({ id: 'line', type: 'separator' });
   add({ id: 'save', title: t('menu_save') });
   add({ id: 'copy-page', title: t('menu_copy_page') });
-  chrome.contextMenus.create(
-    { id: 'copy-link', title: t('menu_copy_link'), contexts: ['link'] },
-    () => void chrome.runtime.lastError,
-  );
+  add({ id: 'open-link', title: t('menu_open_link'), contexts: ['link'] });
+  add({ id: 'copy-link', title: t('menu_copy_link'), contexts: ['link'] });
 }
 
 export async function onMenuClick(
@@ -48,5 +46,6 @@ export async function onMenuClick(
   else if (id === 'never') await neverRefreshSite(tab);
   else if (id === 'save') await saveWindow(tab);
   else if (id === 'copy-page') await copyLink(tab, tab.url);
+  else if (id === 'open-link') await openLink(tab, info.linkUrl);
   else if (id === 'copy-link') await copyLink(tab, info.linkUrl);
 }

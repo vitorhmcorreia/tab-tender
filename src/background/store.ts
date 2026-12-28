@@ -1,6 +1,7 @@
+import type { Cleaned } from '../core/cleaned.ts';
 import type { Settings, TimerState } from '../core/types.ts';
 import { normalizeSettings } from '../core/settings.ts';
-import { readSettings, readState } from '../shared/storage.ts';
+import { readCleaned, readSettings, readState } from '../shared/storage.ts';
 
 /**
  * All writes go through here, one at a time. Events arrive while earlier handlers are
@@ -35,6 +36,14 @@ export function updateSettings(
     const after = normalizeSettings(change(before));
     await chrome.storage.local.set({ settings: after });
     return { before, after };
+  });
+}
+
+export function updateCleaned(change: (cleaned: Cleaned) => Cleaned): Promise<void> {
+  return exclusive(async () => {
+    const before = await readCleaned();
+    const after = change(before);
+    if (after !== before) await chrome.storage.local.set({ cleaned: after });
   });
 }
 

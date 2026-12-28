@@ -1,9 +1,10 @@
 // Smoke test in a real Firefox: the extension installs, its background starts, a timer
-// refreshes a page, a save lands in the bookmarks, and a rule reacts to a visit.
+// refreshes a page, a save lands in the bookmarks, a rule reacts to a visit, and addresses
+// are cleaned while browsing. Runs a copy that already has the access to web pages.
 // Needs geckodriver on the PATH. FIREFOX_BIN picks another Firefox.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Builder, By, Key } from 'selenium-webdriver';
@@ -14,9 +15,11 @@ const ID = 'tab-tender@vitorhmcorreia.github.io';
 const page = (name) => `moz-extension://${UUID}/${name}`;
 
 const hits = new Map();
+const addresses = [];
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
   hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
+  addresses.push(req.url);
   res.setHeader('content-type', 'text/html');
   res.end(`<title>Page ${pathname}</title>`);
 }).listen(0, '127.0.0.1');
@@ -24,8 +27,16 @@ await new Promise((resolve) => server.once('listening', resolve));
 const url = (p) => `http://127.0.0.1:${server.address().port}${p}`;
 
 const xpi = path.resolve('dist/firefox-test.xpi');
+const copy = path.resolve('dist/firefox-test');
 rmSync(xpi, { force: true });
-execFileSync('zip', ['-qr', xpi, '.'], { cwd: 'dist/firefox' });
+rmSync(copy, { recursive: true, force: true });
+cpSync('dist/firefox', copy, { recursive: true });
+const { optional_host_permissions, ...manifest } = JSON.parse(readFileSync(`${copy}/manifest.json`, 'utf8'));
+writeFileSync(
+  `${copy}/manifest.json`,
+  JSON.stringify({ ...manifest, host_permissions: optional_host_permissions }),
+);
+execFileSync('zip', ['-qr', xpi, '.'], { cwd: copy });
 
 const options = new firefox.Options()
   .addArguments('-headless')
@@ -125,10 +136,35 @@ try {
   await eventually('the rule starts a timer by itself', () =>
     run(async () => (await chrome.storage.local.get('state')).state.timers.some((t) => t.origin === 'rule')),
   );
+
+  const refused = await run(async () => {
+    const patch = {
+      cleaning: { auto: true, history: true, extraParams: ['promo_*'], leaveAlone: ['127.0.0.1/alone'] },
+    };
+    const reply = await chrome.runtime.sendMessage({ kind: 'api', method: 'patchSettings', arg: { patch } });
+    return reply.ok ? '' : reply.error;
+  });
+  assert.equal(refused, '');
+  await driver.switchTo().newWindow('tab');
+  await driver.get(url('/c?utm_source=x&q=a%20b+c&promo_a=1&flag&fbclid=1&gclid=2#top'));
+  assert.equal(await driver.getCurrentUrl(), url('/c?q=a%20b+c&flag#top'));
+  await driver.get(url('/alone?utm_source=x'));
+  await driver.switchTo().window(options);
+  assert.deepEqual(
+    addresses.filter((x) => /^\/(c|alone)/.test(x)),
+    ['/c?q=a%20b+c&flag', '/alone?utm_source=x'],
+  );
+  console.log('ok  addresses are cleaned before the site sees them');
+  await eventually('and the cleaning is noted', () =>
+    run(async () => (await chrome.storage.local.get('cleaned')).cleaned).then(
+      (c) => c.links === 1 && c.trackers === 4 && c.history.length === 1,
+    ),
+  );
   console.log('Firefox: all good');
 } finally {
   await driver.quit();
   server.closeAllConnections();
   server.close();
   rmSync(xpi, { force: true });
+  rmSync(copy, { recursive: true, force: true });
 }

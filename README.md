@@ -33,7 +33,13 @@ It makes no network requests of its own, has no account and collects nothing.
 **Tidy up**
 
 - Close duplicate tabs, even when their links differ only in tracking parameters.
-- Copy clean links, plain or as Markdown.
+- Copy clean links, plain or as Markdown, or paste a text to clean the links in it.
+
+**Clean links as you browse** (optional)
+
+- Trackers such as `utm_source` and `fbclid` are removed before the page is asked for, so the site never sees them.
+- Leave a site alone with one click, and add parameters of your own.
+- See how much was removed and, if you want, a list of the last 100 links.
 
 | Shortcut | Action |
 | --- | --- |
@@ -43,7 +49,7 @@ It makes no network requests of its own, has no account and collects nothing.
 | `Alt+Shift+L` | Copy this page's clean link |
 
 You can change them in the browser's own shortcut settings. The right-click menu has the same actions except opening the
-popup, and lets you pick one of your quick intervals.
+popup, and lets you pick one of your quick intervals. On a link, it can copy or open it clean.
 
 ## Install
 
@@ -63,8 +69,9 @@ Tab Tender isn't in the browser stores yet. Download the package for your browse
 | Bookmarks | Save sets of tabs and open them again |
 | Clipboard | Copy a clean link from a shortcut or the menu |
 | Idle | Know when the screen is locked or nobody is at the computer |
-| Alarms, storage, context menus, favicon, offscreen, scripting | Timers, settings, menu entries, site icons from the browser's cache, copying on Chromium, and the optional check below |
-| Access to websites (**optional**) | Only if you turn on "It has text I haven't sent" |
+| Alarms, storage, context menus, favicon, offscreen | Timers, settings, menu entries, site icons from the browser's cache, and copying on Chromium |
+| Scripting, network rules, network events | Do nothing without the access below: the check for unsent text, cleaning addresses, and counting what was cleaned |
+| Access to websites (**optional**) | Only if you turn on "It has text I haven't sent" or "Also clean addresses while I browse" |
 
 See the [privacy policy](PRIVACY.md).
 
@@ -77,6 +84,8 @@ See the [privacy policy](PRIVACY.md).
   used last.
 - **Firefox doesn't tell extensions that the screen is locked.** Use "I'm away from the computer" there.
 - **"All tabs" means the tabs open now.** For tabs you open later, add a rule. `*` matches every page.
+- **Cleaning while browsing is careful.** Forms you send are never touched, and a tracker can stay when removing it might
+  break the link ([details](DECISIONS.md#d30-the-browser-does-the-cleaning-from-rules-2026-12-28)).
 - Browser pages (`edge://`, `about:`) and extension stores can't be refreshed on a timer.
 
 ## Development

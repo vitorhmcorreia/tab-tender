@@ -27,7 +27,8 @@ in this folder, made by `npm run screenshots`.
 >
 > TIDY UP
 > • Close duplicate tabs, with undo
-> • Copy clean links, plain or as Markdown
+> • Copy clean links, plain or as Markdown, or paste a text to clean its links
+> • Optional: remove trackers from addresses as you browse, before the site sees them
 >
 > PRIVATE
 > • No account, no analytics, no network requests. Free and open source.
@@ -40,10 +41,12 @@ in this folder, made by `npm run screenshots`.
 | `bookmarks` | Save sets of tabs as bookmarks in a folder, list these sets, and open them. |
 | `alarms` | Wake up when a refresh is due. |
 | `storage` | Keep settings and running timers on the device. |
-| `contextMenus` | Entries to start a timer, save tabs and copy clean links. |
+| `contextMenus` | Entries to start a timer, save tabs, and copy or open clean links. |
 | `clipboardWrite`, `offscreen` | Copy a clean link after a keyboard shortcut or menu click. |
 | `idle` | Hold refreshes while the screen is locked or, if chosen, nobody is at the computer. |
 | `favicon` | Show site icons in the popup from the browser's own cache. |
+| `declarativeNetRequestWithHostAccess` and optional website access | Only if the user turns on cleaning while browsing: removes known tracking parameters from the address of pages being opened. |
+| `webRequest` | Counts what the rules above removed, by comparing the address asked for with the one sent. Only watches; nothing is blocked or read from pages. |
 | `scripting` and optional website access | Only if the user turns on the safeguard for unsent text: checks whether a field was changed or a video is playing, in tabs that have a timer or that the user asks to close. Returns yes or no. |
 
 **Data use:** none collected. **Remote code:** none. **Privacy policy:**

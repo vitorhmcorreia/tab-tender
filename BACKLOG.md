@@ -32,6 +32,11 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Firefox containers: treat the same page in two containers as two pages, and reopen in the right one. Needs another
   permission.
 
+## Cleaning links
+
+- Search in the list of cleaned links.
+- Follow addresses that only wrap another one, such as `google.com/url?q=…`, without visiting the first.
+
 ## Under the hood
 
 - Sync settings and rules between browsers with `storage.sync`.

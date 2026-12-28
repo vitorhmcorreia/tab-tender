@@ -1,6 +1,16 @@
 import path from 'node:path';
 import { chromium, type BrowserContext, type Worker } from '@playwright/test';
-import { expect, forgetLeaving, makeDue, open, setSettings, state, tabId, test } from './fixtures.ts';
+import {
+  background,
+  expect,
+  forgetLeaving,
+  makeDue,
+  open,
+  setSettings,
+  state,
+  tabId,
+  test,
+} from './fixtures.ts';
 
 test('a due timer wakes the background after the browser stopped it', async ({
   context,
@@ -38,8 +48,6 @@ test('timers survive a browser restart', async ({ site }, info) => {
       channel: 'chromium',
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
-  const background = async (context: BrowserContext): Promise<Worker> =>
-    context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 
   let context = await launch();
   let worker = await background(context);

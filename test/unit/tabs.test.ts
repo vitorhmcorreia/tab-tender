@@ -148,7 +148,7 @@ describe('settings', () => {
     });
     expect(s.refresh.presetsSec).toEqual([60, 600]);
     expect(s.rules.map((r) => r.pattern)).toEqual(['a.com', 'c.com']);
-    expect(s.cleaning).toEqual({ extraParams: ['ref'], leaveAlone: ['ok.com'] });
+    expect(s.cleaning).toMatchObject({ extraParams: ['ref'], leaveAlone: ['ok.com'] });
   });
   it('is stable', () => {
     const once = normalizeSettings({ rules: [{ pattern: 'a.com', action: 'never' }] });

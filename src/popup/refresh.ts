@@ -6,7 +6,7 @@ import { plural, t, type MessageKey } from '../shared/i18n.ts';
 import type { Scope } from '../shared/messages.ts';
 import { readState } from '../shared/storage.ts';
 import { checkbox, favicon, h, iconButton, segmented, toast } from '../ui/dom.ts';
-import { PAGE_ACCESS } from '../shared/page-access.ts';
+import { requestPageAccess } from '../shared/page-access.ts';
 import type { View } from './popup.ts';
 
 type Target = 'tab' | 'window' | 'all';
@@ -169,7 +169,7 @@ function protect(view: View): HTMLElement | null {
   const accept = async (): Promise<void> => {
     // Must be the first thing after the click, or the browser refuses to ask. The question
     // can close this popup; the background then switches the safeguard on.
-    if (!(await chrome.permissions.request(PAGE_ACCESS))) return;
+    if (!(await requestPageAccess('typing'))) return;
     if (await view.ask('patchSettings', { patch: { guards: { typing: true } } })) toast(t('protect_on'));
   };
   const button = (id: string, label: string, onclick: () => void): HTMLElement =>

@@ -1,9 +1,9 @@
 import { formatLinks } from '../core/links.ts';
-import { cleanUrl } from '../core/url-clean.ts';
 import { sitePattern } from '../core/url-match.ts';
 import { readLastInterval, readSettings, readState } from '../shared/storage.ts';
 import { flash } from './badge.ts';
 import { save } from './bookmarks.ts';
+import { cleanAndNote } from './cleaner.ts';
 import { copyText } from './clipboard.ts';
 import { updateSettings } from './store.ts';
 import { setTimer, stopTimers, syncAll } from './timers.ts';
@@ -44,10 +44,20 @@ export const saveWindow = (tab: chrome.tabs.Tab): Promise<void> =>
 export const copyLink = (tab: chrome.tabs.Tab, url: string | undefined): Promise<void> =>
   withFeedback(tab.id, async () => {
     if (!url) return false;
-    const { cleaning } = await readSettings();
-    await copyText(formatLinks([{ title: '', url: cleanUrl(url, cleaning).url }], 'text'));
+    await copyText(formatLinks([{ title: '', url: await cleanAndNote(url) }], 'text'));
     return true;
   });
+
+/** Opens a link next to its page, without the trackers. */
+export async function openLink(tab: chrome.tabs.Tab, url: string | undefined): Promise<void> {
+  if (!url) return;
+  await chrome.tabs.create({
+    url: await cleanAndNote(url),
+    index: tab.index + 1,
+    windowId: tab.windowId,
+    openerTabId: tab.id,
+  });
+}
 
 export async function neverRefresh(pattern: string): Promise<void> {
   const { before, after } = await updateSettings((s) => {

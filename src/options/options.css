@@ -122,6 +122,31 @@ textarea {
 .result del {
   color: var(--danger);
 }
+.cleaned {
+  max-height: 420px;
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+}
+.cleaned li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 9px 0;
+}
+.cleaned li + li {
+  border-top: 1px solid var(--line);
+}
+.cleaned li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cleaned code {
+  font-size: 13.5px;
+}
+.cleaned small {
+  display: block;
+}
 .keys {
   display: grid;
   grid-template-columns: 1fr auto;
