@@ -34,7 +34,7 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 
 ## Cleaning links
 
-- On plain `http` sites, a loop slower than about two seconds per load isn't noticed (D33).
+- A loop that passes through a plain `http` address and takes more than about two seconds per load isn't noticed (D33).
 - More than about 470 own parameters ending in `*` exceed what Chromium allows, and the rules stay as they were.
 - If the popup closes and website access is refused, access given later in the browser's settings switches on what was
   asked for then.

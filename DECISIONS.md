@@ -255,7 +255,11 @@ addresses, and leave it out for scripts and refreshes. It needs no new permissio
 headers of the page request, cookies included. Only the names of the headers are looked at, and nothing is kept.
 
 Browsers send it only to `https` sites and this computer. On plain `http`, a load that a page started could be a click, so
-there it takes six within ten seconds. A slower loop on such a site isn't noticed; the popup can still leave it alone.
+there it takes six requests within ten seconds. Such a load also starts the strict count over, like a click. A slower
+loop that passes through a plain `http` address isn't noticed; the popup can still leave the site alone.
+
+Chromium can fetch pages ahead of time, which looks like a typed address. Another header, `Sec-Purpose`, gives those away;
+they neither count nor start the count over.
 
 The Tidy panel shows a site that is left alone, because a wrong guess would otherwise look like cleaning is broken.
 

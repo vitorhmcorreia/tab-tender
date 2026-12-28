@@ -53,7 +53,7 @@ export interface Api {
   /** What the access that is about to be asked for will be used for. */
   expectAccess(arg: { purpose: AccessFor | null }): void;
   /** Cleans a site again that the loop guard left alone. */
-  cleanAgain(arg: { site: string }): void;
+  cleanAgain(arg: { url: string }): void;
   noteCleaned(arg: { links: CleanedLink[] }): void;
   clearCleaned(arg: Record<string, never>): void;
   save(arg: SaveRequest): SaveResult;

@@ -1,6 +1,14 @@
 import { addCleaned, cleanedBetween, type CleanedLink } from '../core/cleaned.ts';
 import { cleanRules, type CleanRule } from '../core/clean-rules.ts';
-import { LoopGuard, loops, type Run, type Start, startedBy } from '../core/loop-guard.ts';
+import {
+  covers,
+  LoopGuard,
+  loops,
+  type Run,
+  type Start,
+  startedBy,
+  type StartedBy,
+} from '../core/loop-guard.ts';
 import type { Settings } from '../core/types.ts';
 import { cleanUrl } from '../core/url-clean.ts';
 import { readLooping, readSettings } from '../shared/storage.ts';
@@ -118,14 +126,13 @@ export function pageSent(details: PageRequest): Promise<void> | undefined {
   const { from } = request;
   // The site can answer with a redirect, and then the next address is asked for.
   request.from = null;
-  let bySite = true;
+  let by: StartedBy = 'page';
   if (!request.run) {
-    const by = startedBy(details);
+    by = startedBy(details);
     request.run = guard.opened(details.tabId, by, Date.now());
-    bySite = by !== 'person';
   }
   if (from === null || from === details.url) return;
-  return noteBrowsing(from, details.url, bySite ? request.run : null);
+  return noteBrowsing(from, details.url, request.run, by);
 }
 
 /** The page arrives, perhaps from the cache without having been sent for. */
@@ -135,24 +142,28 @@ export function pageAnswered(details: PageRequest): Promise<void> | undefined {
   return noting;
 }
 
-/** `run` is null if a person opened the address. */
-async function noteBrowsing(from: string, to: string, run: Run | null): Promise<void> {
+async function noteBrowsing(from: string, to: string, run: Run, by: StartedBy): Promise<void> {
   const { cleaning } = await readSettings();
   if (!cleaning.auto) return;
   const removed = cleanedBetween(from, to, cleaning);
   if (!removed) return;
   const site = new URL(to).hostname;
-  if (run && loops(run, site, Date.now())) await setLooping((sites) => [...new Set([...sites, site])]);
+  if (loops(run, site, by, Date.now())) await setLooping((sites) => [...new Set([...sites, site])]);
   await noteCleaned([{ at: Date.now(), from, to, removed }]);
 }
 
 /** The popup's way back, for a site that was left alone without need. */
-export const cleanAgain = (site: string): Promise<void> =>
-  setLooping((sites) => sites.filter((s) => s !== site));
+export const cleanAgain = (url: string): Promise<void> =>
+  setLooping((sites) => sites.filter((site) => !covers(site, url)));
 
 /** Leaves these sites alone until the browser closes. */
 async function setLooping(change: (sites: string[]) => string[]): Promise<void> {
   await updateSession<string[]>('looping', (sites = []) => change(sites));
+  return syncLooping();
+}
+
+/** Makes the browser's rule match the list. An update clears the list, but not the rule. */
+export function syncLooping(): Promise<void> {
   const run = syncing.then(async () => {
     const [sites, old] = await Promise.all([readLooping(), dnr.getSessionRules()]);
     await dnr.updateSessionRules({

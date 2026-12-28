@@ -22,8 +22,10 @@ const server = createServer((req, res) => {
   addresses.push(req.url);
   res.setHeader('content-type', 'text/html');
   // Puts the tracker back by script, each time with another address.
-  if (pathname === '/restless' && !req.url.includes('fbclid'))
-    return res.end(`<script>location.replace('/restless?t=${addresses.length}&fbclid=1')</script>`);
+  if (pathname.startsWith('/restless') && !req.url.includes('fbclid')) {
+    const go = `location.replace('${pathname}?t=${addresses.length}&fbclid=1')`;
+    return res.end(`<script>setTimeout(() => ${go}, ${pathname === '/restless-slow' ? 2500 : 0})</script>`);
+  }
   res.end(`<title>Page ${pathname}</title><a id="link" href="/x?id=1&utm_source=mail">link</a>`);
 }).listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
@@ -166,7 +168,8 @@ try {
 
   await driver.switchTo().newWindow('tab');
   await driver.get(url('/b'));
-  for (let i = 1; i <= 5; i++) {
+  // More than the limit on plain `http`, so this needs the browser's header.
+  for (let i = 1; i <= 8; i++) {
     await driver.findElement(By.id('link')).click();
     await eventually(`click ${i} on the same link arrives`, () => hits.get('/x') === i);
     await eventually('and its page is ready', () =>
@@ -184,9 +187,19 @@ try {
   await new Promise((r) => setTimeout(r, 500));
   assert.equal(hits.get('/restless'), loads);
   await driver.switchTo().window(options);
-  assert.deepEqual(await run(async () => (await chrome.storage.session.get('looping')).looping), [
-    '127.0.0.1',
-  ]);
+  const again = await run(async (url) => {
+    const { looping } = await chrome.storage.session.get('looping');
+    await chrome.runtime.sendMessage({ kind: 'api', method: 'cleanAgain', arg: { url } });
+    return { looping, rules: (await chrome.declarativeNetRequest.getSessionRules()).length };
+  }, url('/'));
+  assert.deepEqual(again, { looping: ['127.0.0.1'], rules: 0 });
+  await driver.switchTo().newWindow('tab');
+  await driver.get(url('/restless-slow'));
+  await eventually(
+    'also a slow one',
+    () => driver.getCurrentUrl().then((u) => u.includes('fbclid=1')),
+    15_000,
+  );
   console.log('Firefox: all good');
 } finally {
   await driver.quit();

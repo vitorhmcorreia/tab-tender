@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LoopGuard, loopingSite, loops, startedBy, type StartedBy } from '../../src/core/loop-guard.ts';
+import { covers, LoopGuard, loops, startedBy, type StartedBy } from '../../src/core/loop-guard.ts';
 
 const header = (name: string, value: string) => ({ name, value });
 const PAGE = [header('Sec-Fetch-Mode', 'navigate')];
@@ -12,6 +12,7 @@ it('tells who opened a page', () => {
   expect(startedBy({ originUrl: 'https://a.com/x', requestHeaders: PAGE })).toBe('page');
   expect(startedBy({ initiator, requestHeaders: [header('Accept', '*/*')] })).toBe('unknown');
   expect(startedBy({ initiator })).toBe('unknown');
+  expect(startedBy({ requestHeaders: [...PAGE, header('Sec-Purpose', 'prefetch')] })).toBe('nobody');
 });
 
 /** Opens and cleans one page each `everyMs`, and says at which one the guard steps in. */
@@ -23,7 +24,7 @@ function stopsAt(
   const guard = new LoopGuard();
   for (const [i, who] of by.entries()) {
     const run = guard.opened(1, who, i * everyMs);
-    if (who !== 'person' && loops(run, host(i), i * everyMs)) return i + 1;
+    if (loops(run, host(i), who, i * everyMs)) return i + 1;
   }
   return null;
 }
@@ -48,15 +49,36 @@ it('waits for more than anybody clicks where the browser does not say', () => {
   expect(stopsAt(times(20, 'unknown'), 2500)).toBeNull();
 });
 
+it('still notices a slow loop after a start the browser said nothing about', () => {
+  expect(stopsAt(['unknown', ...times(9, 'page')], 3000)).toBe(4);
+});
+
 it('counts redirects within one request, and each tab for itself', () => {
   const guard = new LoopGuard();
   const run = guard.opened(1, 'person', 0);
-  expect([1, 2, 3].map((t) => loops(run, 'a.com', t))).toEqual([false, false, true]);
-  expect([2, 3, 4, 5].map((tab) => loops(guard.opened(tab, 'page', 5), 'a.com', 5))).not.toContain(true);
+  expect([1, 2, 3].map((t) => loops(run, 'a.com', 'page', t))).toEqual([false, false, true]);
+  expect([2, 3, 4, 5].map((tab) => loops(guard.opened(tab, 'page', 5), 'a.com', 'page', 5))).not.toContain(
+    true,
+  );
 });
 
-it('finds the site an address belongs to', () => {
-  expect(loopingSite(['b.com', 'a.com'], 'https://www.a.com/x')).toBe('a.com');
-  expect(loopingSite(['a.com'], 'https://nota.com/')).toBeUndefined();
-  expect(loopingSite(['a.com'], '')).toBeUndefined();
+it('ignores pages fetched ahead of time', () => {
+  expect(stopsAt(['page', 'nobody', 'page', 'nobody', 'nobody', 'page'], 100)).toBe(6);
+  expect(stopsAt(times(20, 'nobody'), 10)).toBeNull();
+});
+
+it('counts a click that leads through several addresses once', () => {
+  const guard = new LoopGuard();
+  const click = (now: number): boolean => {
+    const run = guard.opened(1, 'unknown', now);
+    return loops(run, 'a.com', 'unknown', now) || loops(run, 'a.com', 'page', now);
+  };
+  expect([1, 2, 3, 4, 5].map(click)).not.toContain(true);
+  expect(click(6)).toBe(true);
+});
+
+it('knows which addresses a site covers', () => {
+  expect(covers('a.com', 'https://www.a.com/x')).toBe(true);
+  expect(covers('a.com', 'https://nota.com/')).toBe(false);
+  expect(covers('a.com', '')).toBe(false);
 });

@@ -1,7 +1,7 @@
 import type { Page, Worker } from '@playwright/test';
 import { cleanRules } from '../../src/core/clean-rules.ts';
 import type { Settings } from '../../src/core/types.ts';
-import { api, expect, open, test, type Site } from './fixtures.ts';
+import { api, expect, open, stopBackground, test, type Site } from './fixtures.ts';
 
 test.use({ pageAccess: true });
 
@@ -110,7 +110,47 @@ for (const host of ['127.0.0.1', 'plain.test'])
     expect(tab.url()).toBe(site.url('/b', host));
   });
 
-for (const host of ['127.0.0.1', 'plain.test'])
+// Each load takes too long for the limit on plain `http`, so this needs the browser's header.
+test('gives up on a slow page that puts it back', async ({ context, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  await tab.goto(site.url('/restless-slow'));
+  await expect.poll(() => tab.url(), { timeout: 15_000 }).toContain('fbclid=1');
+});
+
+test('gives up on a page that also fetches pages ahead of time', async ({ context, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  await browseClean(await popup(tab));
+  // Chromium doesn't do it for a page that isn't in view.
+  await tab.bringToFront();
+  await tab.goto(site.url('/restless-ahead'), { waitUntil: 'commit' });
+  // Without this the test would prove nothing.
+  await expect.poll(() => site.hits('/ahead')).toBeGreaterThan(1);
+  await expect.poll(() => tab.url()).toContain('fbclid=1');
+});
+
+test('an update forgets the sites it left alone, in the browser too', async ({ context, site, popup }) => {
+  const tab = await open(context, site.url('/a'));
+  const ui = await popup(tab);
+  await browseClean(ui);
+  await tab.goto(site.url('/restless'), { waitUntil: 'commit' });
+  await expect.poll(() => tab.url()).toContain('fbclid=1');
+  const rules = (): Promise<number> =>
+    ui.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).length);
+  await expect.poll(rules).toBe(1);
+  // What an update does: the background starts again without its notes, but the rule stays.
+  await stopBackground(context, ui);
+  await ui.evaluate(() => chrome.storage.session.clear());
+  expect(await rules()).toBe(1);
+  await api(ui, 'listSets');
+  await expect.poll(rules).toBe(0);
+});
+
+for (const [host, clicks] of [
+  // More than the limit on plain `http`, so this needs the browser's header.
+  ['127.0.0.1', 8],
+  ['plain.test', 5],
+] as const)
   test(`keeps cleaning when a person opens one link again and again: ${host}`, async ({
     context,
     site,
@@ -118,17 +158,17 @@ for (const host of ['127.0.0.1', 'plain.test'])
   }) => {
     const tab = await open(context, site.url('/a', host));
     await browseClean(await popup(tab));
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < clicks; i++) {
       await tab.goto(site.url('/b?utm_source=1', host));
       expect(tab.url()).toBe(site.url('/b', host));
     }
     for (const [link, clean] of [
       ['#link', '/x?id=1'],
-      // Here the redirect brings the tracker, not the click.
+      // Here both the link and the redirect after it bring a tracker.
       ['#mail', '/a?id=1'],
     ] as const) {
       // The same page again, without going back: nothing but the click says it is a person.
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < clicks; i++) {
         const before = site.addresses.length;
         await tab.locator(link).click();
         // The address stays the same, so only the site can tell that it was asked again.
@@ -137,7 +177,7 @@ for (const host of ['127.0.0.1', 'plain.test'])
       }
       await tab.goto(site.url('/b', host));
     }
-    expect(site.addresses.filter((x) => x.includes('utm') && !x.startsWith('/to'))).toEqual([]);
+    expect(site.addresses.filter((x) => x.includes('utm'))).toEqual([]);
   });
 
 test('the popup can leave a site alone, and undo it', async ({ context, worker, site, popup }) => {

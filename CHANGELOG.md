@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A slow loop is also noticed when it began with a link to a plain `http` address, and any loop on a page that makes
+  Chromium fetch other pages ahead of time.
+- After an update of the extension, a site that was left alone for looping is cleaned again. Before, it stayed uncleaned
+  until the browser closed, and the popup didn't say so.
+- On plain `http` sites, a click that leads through several addresses with trackers counts once.
+
 ## 0.2.1 (2026-12-28)
 
 - A page that puts a tracker back with another address each time no longer reloads forever.

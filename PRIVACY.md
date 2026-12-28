@@ -33,7 +33,7 @@ the address of each page you open, before asking the website for it. The extensi
 count what was removed. To tell a click from a page that reloads itself, it also looks at which headers the browser sends
 with the request. The browser hands these over together, cookies included; the extension reads only their names and keeps
 none of them. It stores the addresses only in the list described above, and only if you turned that on. With only the
-first option on, the browser reports these addresses too, and the extension discards them at once.
+first option on, the browser reports these addresses and headers too, and the extension discards them at once.
 
 **Private windows**
 

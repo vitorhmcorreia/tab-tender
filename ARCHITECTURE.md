@@ -159,7 +159,8 @@ Chromium reports only the first of several changes, so the steps in between aren
 
 **Loops** (D33). `core/loop-guard.ts` counts, per tab and site, the cleanings a site caused by itself, and starts over
 when a person opens something. `startedBy()` reads that from the request's headers. A site that loops goes into
-`looping`, and `cleaner.ts` makes the rule with priority 100 from that list.
+`looping`, and `cleaner.ts` makes the rule with priority 100 from that list. It does so at every start too, because an
+update of the extension clears the list but not the rule.
 
 ## Differences between browsers
 

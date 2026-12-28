@@ -1,6 +1,6 @@
 import { findDuplicates } from '../core/duplicates.ts';
 import { findLinks, formatLinks, type LinkFormat } from '../core/links.ts';
-import { loopingSite } from '../core/loop-guard.ts';
+import { covers } from '../core/loop-guard.ts';
 import { isWebPage } from '../core/schedule.ts';
 import { cleanUrl } from '../core/url-clean.ts';
 import { matchesUrl, sitePattern } from '../core/url-match.ts';
@@ -143,11 +143,10 @@ function automatic(view: View): HTMLElement | null {
     });
   };
   const left = leaveAlone.filter((p) => matchesUrl(p, url));
-  const looping = loopingSite(view.looping, url);
   const cleanAgain = async (): Promise<void> => {
-    if (await view.ask('cleanAgain', { site: looping! })) toast(t('toast_cleaned_again', looping!));
+    if (await view.ask('cleanAgain', { url })) toast(t('toast_cleaned_again', site));
   };
-  if (looping && !left.length) {
+  if (!left.length && view.looping.some((x) => covers(x, url))) {
     return h(
       'div',
       { class: 'banner' },

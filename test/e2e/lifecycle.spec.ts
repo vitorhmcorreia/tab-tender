@@ -8,6 +8,7 @@ import {
   open,
   setSettings,
   state,
+  stopBackground,
   tabId,
   test,
 } from './fixtures.ts';
@@ -29,15 +30,7 @@ test('a due timer wakes the background after the browser stopped it', async ({
     await chrome.storage.local.set({ state });
     await chrome.alarms.create('tick', { when: Date.now() + 1500 });
   });
-  const cdp = await context.newCDPSession(ui);
-  await cdp.send('ServiceWorker.enable');
-  const stopped = new Promise<void>((resolve) =>
-    cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
-      if (versions.some((v) => v.runningStatus === 'stopped')) resolve();
-    }),
-  );
-  await cdp.send('ServiceWorker.stopAllWorkers');
-  await stopped;
+  await stopBackground(context, ui);
   await expect.poll(() => site.hits('/a')).toBe(2);
 });
 

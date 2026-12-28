@@ -27,9 +27,13 @@ interface Fixtures {
 }
 
 /** Puts the tracker back by script, each time with another address. */
-const RESTLESS = `<title>Restless</title><script>
-  if (!location.search.includes('fbclid')) location.replace('/restless?t=' + performance.timeOrigin + '&fbclid=1');
+const restless = (path: string, afterMs: number): string => `<title>Restless</title><script>
+  if (!location.search.includes('fbclid'))
+    setTimeout(() => location.replace('${path}?t=' + performance.timeOrigin + '&fbclid=1'), ${afterMs});
 </script>`;
+/** Makes Chromium fetch another page ahead of time, which looks like a page being opened. */
+const PREFETCH =
+  '<script type="speculationrules">{"prefetch":[{"urls":["/ahead"],"eagerness":"immediate"}]}</script>';
 
 export const test = base.extend<Fixtures>({
   pageAccess: [false, { option: true }],
@@ -73,12 +77,15 @@ export const test = base.extend<Fixtures>({
       hits.set(pathname, (hits.get(pathname) ?? 0) + 1);
       const goTo = (location: string) => res.writeHead(302, { location }).end();
       if (pathname === '/to') return goTo(`/a${search}`);
+      if (pathname === '/mail') return goTo('/a?id=1&utm_source=mail');
       if (pathname === '/insists' && !searchParams.has('fbclid')) return goTo('/insists?fbclid=again');
       res.setHeader('content-type', 'text/html');
-      if (pathname === '/restless') return res.end(RESTLESS);
+      if (pathname === '/restless') return res.end(restless(pathname, 0));
+      if (pathname === '/restless-slow') return res.end(restless(pathname, 2500));
+      if (pathname === '/restless-ahead') return res.end(PREFETCH + restless(pathname, 300));
       res.end(`<title>Page ${pathname}</title><form><input id="name"><textarea id="note"></textarea><button>Go</button></form>
         <div id="rich" contenteditable></div><a id="link" href="/x?id=1&utm_source=mail">link</a>
-        <a id="mail" href="/to?id=1&utm_source=mail">link through a redirect</a>`);
+        <a id="mail" href="/mail?utm_source=mail">link through a redirect</a>`);
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
@@ -111,6 +118,19 @@ export async function background(context: BrowserContext): Promise<Worker> {
       await new Promise((r) => setTimeout(r, 20));
   });
   return worker;
+}
+
+/** What the browser does when the background has been idle. */
+export async function stopBackground(context: BrowserContext, ui: Page): Promise<void> {
+  const cdp = await context.newCDPSession(ui);
+  await cdp.send('ServiceWorker.enable');
+  const stopped = new Promise<void>((resolve) =>
+    cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+      if (versions.some((v) => v.runningStatus === 'stopped')) resolve();
+    }),
+  );
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  await stopped;
 }
 
 export async function open(context: BrowserContext, url: string): Promise<Page> {

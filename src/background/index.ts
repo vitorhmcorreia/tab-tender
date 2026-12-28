@@ -17,6 +17,7 @@ import {
   pageSent,
   type PageRequest,
   syncCleaning,
+  syncLooping,
 } from './cleaner.ts';
 import { ALARM, arm, tick } from './engine.ts';
 import { buildMenus, onMenuClick } from './menus.ts';
@@ -49,6 +50,7 @@ const ready: Promise<void> = (async () => {
   const { startedAt } = await chrome.storage.session.get('startedAt');
   if (startedAt === undefined) {
     await restore();
+    await syncLooping().catch((error: unknown) => console.error('[tab-tender]', error));
     // Last: if the browser stops us halfway, the next start does it again.
     await chrome.storage.session.set({ startedAt: Date.now() });
   }
@@ -217,7 +219,7 @@ serve({
   }),
   resetSettings: after(() => applySettings(() => normalizeSettings({}))),
   expectAccess: after(async (a) => chrome.storage.session.set({ accessFor: a.purpose })),
-  cleanAgain: after((a) => cleanAgain(a.site)),
+  cleanAgain: after((a) => cleanAgain(a.url)),
   noteCleaned: after((a) => noteCleaned(a.links)),
   clearCleaned: after(() => updateCleaned(() => NOTHING_CLEANED)),
   save: after(save),

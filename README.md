@@ -107,7 +107,7 @@ npm run icons          # PNG icons from the SVG; needs rsvg-convert
 ```
 
 To release, change the version in `package.json` and [CHANGELOG.md](CHANGELOG.md), then push a matching tag such as
-`v0.2.0`.
+`v1.2.0`.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it works
 - [DECISIONS.md](DECISIONS.md): why it works that way
