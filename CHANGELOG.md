@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 (2026-12-29)
 
 - "Refresh all open tabs now" in the Refresh panel reloads every open page once, without a timer. It leaves out tabs that
   are playing, hold unsent text, aren't loaded or are set to never refresh, and says how many.

@@ -1,6 +1,6 @@
 {
   "name": "tab-tender",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "Refresh tabs on a timer, save them to favorites with clean links, and tidy up duplicates.",
   "license": "MIT",
