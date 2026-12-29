@@ -86,6 +86,67 @@ test('all tabs: skips pinned and excluded ones', async ({ context, worker, site,
   await expect.poll(async () => (await state(worker)).timers).toEqual([]);
 });
 
+test('"Refresh all open tabs now" refreshes each page once and sets no timer', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  await setSettings(worker, (s) =>
+    s.rules.push({ id: 'n', pattern: '127.0.0.1/never', action: 'never', intervalSec: 60, enabled: true }),
+  );
+  const tab = await open(context, site.url('/a'));
+  for (const path of ['/timed', '/pinned', '/loud', '/never']) await open(context, site.url(path));
+  await worker.evaluate(
+    (id) => chrome.tabs.update(id, { pinned: true }),
+    await tabId(worker, site.url('/pinned')),
+  );
+  await worker.evaluate(
+    (id) => chrome.storage.session.set({ audible: { [id]: Date.now() } }),
+    await tabId(worker, site.url('/loud')),
+  );
+  const ui = await popup(tab);
+  const timed = await tabId(worker, site.url('/timed'));
+  await api(ui, 'setTimer', { tabId: timed, intervalSec: 600 });
+  await api(ui, 'setPaused', { paused: true });
+
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  // The safeguard for unsent text is off, so it asks first.
+  await ui.getByRole('button', { name: 'Unsent text will be lost' }).click();
+  await expect(
+    ui.getByText('Refreshed 3 tabs. Skipped: 1 playing or with unsent text, 1 excluded.'),
+  ).toBeVisible();
+  await expect.poll(() => ['/a', '/timed', '/pinned'].map((p) => site.hits(p))).toEqual([2, 2, 2]);
+  expect(['/loud', '/never'].map((p) => site.hits(p))).toEqual([1, 1]);
+  const { timers } = await state(worker);
+  expect(timers.map((t) => t.tabId)).toEqual([timed]);
+  expect(timers[0]!.lastRefreshAt).not.toBeNull();
+});
+
+test('the end of "Refresh all open tabs now" leaves the Undo of a save alone', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  await setSettings(worker, (s) => (s.guards.typing = true));
+  const tab = await open(context, site.url('/a'));
+  for (const path of ['/b', '/c', '/d', '/e', '/last']) await open(context, site.url(path));
+  const ui = await popup(tab);
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  await expect(ui.getByRole('button', { name: 'Refreshing the open tabs' })).toBeDisabled();
+  await ui.getByRole('tab', { name: 'Save' }).click();
+  await ui.getByRole('button', { name: /^Save 6 tabs/ }).click();
+  await expect(ui.getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(site.hits('/last')).toBe(1);
+
+  await ui.getByRole('tab', { name: 'Refresh' }).click();
+  await expect(ui.getByRole('button', { name: 'Refresh all open tabs now' })).toBeEnabled();
+  expect(site.hits('/last')).toBe(2);
+  await ui.waitForTimeout(300);
+  await expect(ui.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
 test('rules start and stop with the address, and "never" ends a running timer', async ({
   context,
   worker,

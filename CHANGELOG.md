@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- "Refresh all open tabs now" in the Refresh panel reloads every open page once, without a timer. It leaves out tabs that
+  are playing, hold unsent text, aren't loaded or are set to never refresh, and says how many.
 - Clearer help in Link cleaning: how to exclude a site, and that opening a clean link counts too.
 
 ## 0.2.3 (2026-12-28)

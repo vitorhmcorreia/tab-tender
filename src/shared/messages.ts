@@ -22,6 +22,16 @@ export interface SaveResult {
   folder: string;
 }
 
+/** How many tabs were refreshed, and how many were left out for which reason. */
+export interface RefreshAllResult {
+  refreshed: number;
+  /** Playing, or with unsent text. */
+  busy: number;
+  unloaded: number;
+  excluded: number;
+  offline: number;
+}
+
 export interface SavedSet {
   id: string;
   title: string;
@@ -40,6 +50,8 @@ export interface Api {
   setEvenWhenViewing(arg: { tabId: number; value: boolean }): void;
   resumeRule(arg: { tabId: number }): void;
   refreshNow(arg: { tabId: number }): void;
+  /** Every open page once, with or without a timer. */
+  refreshAll(arg: Record<string, never>): RefreshAllResult;
   setAll(arg: { scope: Scope; intervalSec: number }): { count: number };
   stopAll(arg: { scope: Scope }): { count: number };
   setPaused(arg: { paused: boolean }): void;

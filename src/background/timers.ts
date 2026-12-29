@@ -13,10 +13,10 @@ import {
   resume,
 } from '../core/schedule.ts';
 import type { Rule, Settings, TabInfo, Timer } from '../core/types.ts';
-import type { Scope } from '../shared/messages.ts';
+import type { RefreshAllResult, Scope } from '../shared/messages.ts';
 import { queryAllTabs, queryTabs, readSettings, readState, toTabInfo } from '../shared/storage.ts';
 import { paintBadges } from './badge.ts';
-import { arm, tick } from './engine.ts';
+import { arm, gap, reasonToSkip, tick } from './engine.ts';
 import { updateState } from './store.ts';
 import { watchTyping } from './typing.ts';
 
@@ -119,6 +119,39 @@ export async function refreshNow(tabId: number): Promise<void> {
   }));
   await chrome.tabs.reload(tabId, { bypassCache: refresh.bypassCache });
   await changed(tabId);
+}
+
+let refreshingAll: Promise<RefreshAllResult> | null = null;
+
+/** Refreshes every open page once, with or without a timer. A second press joins the first. */
+export function refreshAll(): Promise<RefreshAllResult> {
+  refreshingAll ??= refreshEach().finally(() => (refreshingAll = null));
+  return refreshingAll;
+}
+
+async function refreshEach(): Promise<RefreshAllResult> {
+  const result: RefreshAllResult = { refreshed: 0, busy: 0, unloaded: 0, excluded: 0, offline: 0 };
+  let wait = false;
+  for (const { id } of await queryTabs({})) {
+    if (wait) await gap();
+    wait = false;
+    // With many tabs this takes a while, so look at each one only when its turn comes.
+    const tab = await getTab(id).catch(() => null);
+    if (!tab || !isWebPage(tab.url)) continue;
+    const reason = await reasonToSkip(tab, await readSettings());
+    if (reason) {
+      result[reason === 'unloaded' || reason === 'excluded' || reason === 'offline' ? reason : 'busy']++;
+      continue;
+    }
+    try {
+      await refreshNow(id);
+      result.refreshed++;
+      wait = true;
+    } catch {
+      // Closed just now.
+    }
+  }
+  return result;
 }
 
 export async function setPaused(paused: boolean): Promise<void> {

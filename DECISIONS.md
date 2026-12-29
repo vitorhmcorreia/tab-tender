@@ -268,3 +268,19 @@ The Tidy panel shows a site that is left alone, because a wrong guess would othe
 Considered: counting per site without asking who started it (fast browsing in a shop with trackers in its own links looks
 the same); the `webNavigation` permission (one more to explain); asking the page whether it was clicked (a script in
 every page).
+
+## D34. "Refresh all open tabs now" covers every page and skips busy ones (2026-12-29)
+
+One press reloads every page in the ordinary windows once, pinned tabs included, and sets no timer. A tab that already
+has a timer starts its interval over.
+
+It reaches tabs the user can't see, so it leaves out those that are playing or hold unsent text, those a "never" rule
+covers, those without a connection, and unloaded ones, which load fresh when opened anyway (D13). The popup says how many
+and why. A tab being viewed, or left a moment ago, is refreshed: whoever presses the button expects it.
+
+Without the typing safeguard nobody knows about unsent text, and a reload has no undo, so then the button asks for a
+second click (D17). With it, its script also runs in tabs without a timer, only at that moment; the privacy policy says
+so.
+
+Considered: only the tabs with a timer (the first draft; not what was asked for); following "Apply to" (two more clicks
+for the common case).

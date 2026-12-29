@@ -128,7 +128,11 @@ export interface HoldFacts {
 }
 
 /** Everything except typing, which needs a question to the page and is asked last. */
-export function holdReason(timer: Timer, f: HoldFacts, settings: Settings): HoldReason | null {
+export function holdReason(
+  timer: Pick<Timer, 'origin' | 'evenWhenViewing'>,
+  f: HoldFacts,
+  settings: Settings,
+): HoldReason | null {
   const { guards } = settings;
   if (!isWebPage(f.tab.url)) return 'internal';
   if (matchRules(settings.rules, f.tab.url).never) return 'excluded';

@@ -143,6 +143,18 @@ test('closing saved tabs spares the one with a draft', async ({ context, worker,
   expect(await draft.locator('#note').inputValue()).toBe('half a letter');
 });
 
+test('"Refresh all open tabs now" spares the tab with a draft', async ({ context, worker, site, popup }) => {
+  await setSettings(worker, (s) => (s.guards.typing = true));
+  const draft = await open(context, site.url('/draft'));
+  await draft.locator('#note').fill('half a letter');
+  const ui = await popup(await open(context, site.url('/b')));
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  await expect(ui.getByText('Refreshed 1 tab. Skipped: 1 playing or with unsent text.')).toBeVisible();
+  await expect.poll(() => site.hits('/b')).toBe(2);
+  expect(site.hits('/draft')).toBe(1);
+  expect(await draft.locator('#note').inputValue()).toBe('half a letter');
+});
+
 test('a tab whose rule was stopped is not watched', async ({ context, worker, site, popup }) => {
   await setSettings(worker, (s) => {
     s.guards.typing = true;

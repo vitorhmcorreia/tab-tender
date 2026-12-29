@@ -8,7 +8,7 @@ import {
   putOnHold,
   VIEWING_GRACE_MS,
 } from '../core/schedule.ts';
-import type { HoldReason, Timer } from '../core/types.ts';
+import type { HoldReason, Settings, TabInfo, Timer } from '../core/types.ts';
 import { readSettings, readState, toTabInfo } from '../shared/storage.ts';
 import { lastLeftAt, noteAttention, viewedTab } from './attention.ts';
 import { paintBadges } from './badge.ts';
@@ -32,6 +32,8 @@ const RETRY_AFTER_ERROR_MS = 30_000;
 const STARTS_OVER: readonly HoldReason[] = ['unloaded', 'internal', 'excluded'];
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Call between two refreshes in a row. */
+export const gap = (): Promise<void> => sleep(GAP_MS);
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -81,7 +83,7 @@ async function pass(): Promise<void> {
 
   let refreshed = false;
   for (const timer of due) {
-    if (refreshed) await sleep(GAP_MS);
+    if (refreshed) await gap();
     refreshed = await handle(timer);
   }
 }
@@ -116,11 +118,7 @@ async function handle(timer: Timer): Promise<boolean> {
     },
     settings,
   );
-  if (!reason && settings.guards.typing && !tab.discarded) {
-    const page = await askPage(tab.id);
-    if (page.typing) reason = 'typing';
-    else if (page.video && settings.guards.audio) reason = 'audio';
-  }
+  reason ??= await pageReason(tab, settings);
 
   if (reason) {
     // Once the user has left the tab, the end of the wait is known.
@@ -141,6 +139,38 @@ async function handle(timer: Timer): Promise<boolean> {
   if (!(await change(timer, (t) => afterRefresh(t, now)))) return false;
   await chrome.tabs.reload(tab.id, { bypassCache: settings.refresh.bypassCache }).catch(() => undefined);
   return true;
+}
+
+/** What only the page itself knows. Slow, so ask it last. */
+async function pageReason(tab: TabInfo, settings: Settings): Promise<HoldReason | null> {
+  if (!settings.guards.typing || tab.discarded) return null;
+  const page = await askPage(tab.id);
+  if (page.typing) return 'typing';
+  return page.video && settings.guards.audio ? 'audio' : null;
+}
+
+/**
+ * Why "Refresh all open tabs now" should leave this tab out, with or without a timer.
+ * Whoever presses a button is at the computer and knows which tab they are looking at, so
+ * neither counts.
+ */
+export async function reasonToSkip(tab: TabInfo, settings: Settings): Promise<HoldReason | null> {
+  const lastAudibleAt = await readTabFact('audible', tab.id);
+  const reason = holdReason(
+    { origin: 'all', evenWhenViewing: true },
+    {
+      tab,
+      online: navigator.onLine,
+      locked: false,
+      idle: false,
+      viewing: false,
+      leftAt: null,
+      lastAudibleAt: typeof lastAudibleAt === 'number' ? lastAudibleAt : null,
+      now: Date.now(),
+    },
+    settings,
+  );
+  return reason ?? (await pageReason(tab, settings));
 }
 
 /** Applies a change unless the user touched this timer in the meantime. */

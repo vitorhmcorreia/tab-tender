@@ -10,7 +10,7 @@ import { requestPageAccess } from '../shared/page-access.ts';
 import type { View } from './popup.ts';
 
 type Target = 'tab' | 'window' | 'all';
-const ui = { target: 'tab' as Target, custom: '', error: '' };
+const ui = { target: 'tab' as Target, custom: '', error: '', confirming: false, refreshing: false };
 
 const running = (view: View): Timer[] => view.state.timers.filter((x) => !x.stopped);
 const scopeOf = (view: View): Scope => (ui.target === 'all' ? null : view.windowId);
@@ -35,6 +35,7 @@ export function refreshPanel(view: View): (HTMLElement | null)[] {
         )
       : null,
     currentTab(view),
+    everyPage(view),
     controls(view),
     list(view),
   ];
@@ -185,6 +186,49 @@ function protect(view: View): HTMLElement | null {
       localStorage.setItem('protect', 'no');
       view.redraw();
     }),
+  );
+}
+
+/** One refresh of everything that is open. It sets no timer. */
+function everyPage(view: View): HTMLElement | null {
+  if (!view.tabs.some((x) => isWebPage(x.url))) return null;
+  const refreshAll = async (): Promise<void> => {
+    // Without the safeguard nobody knows whether a tab holds unsent text, and there is no undo.
+    if (!view.settings.guards.typing && !ui.confirming) {
+      ui.confirming = true;
+      view.redraw();
+      document.getElementById('refresh-all')?.focus();
+      return;
+    }
+    ui.confirming = false;
+    ui.refreshing = true;
+    view.redraw();
+    const done = await view.ask('refreshAll', {});
+    ui.refreshing = false;
+    view.redraw();
+    // This can take a while. Don't take away the Undo of something done in the meantime.
+    if (!done || document.getElementById('toast-action')) return;
+    const skipped = [
+      done.busy ? t('n_busy', done.busy) : '',
+      done.unloaded ? t('n_unloaded', done.unloaded) : '',
+      done.excluded ? t('n_excluded', done.excluded) : '',
+      done.offline ? t('n_offline', done.offline) : '',
+    ].filter(Boolean);
+    toast(
+      plural('toast_refreshed', done.refreshed) +
+        (skipped.length ? ` ${t('toast_skipped', skipped.join(', '))}` : ''),
+    );
+  };
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'button wide',
+      id: 'refresh-all',
+      disabled: ui.refreshing,
+      onclick: () => void refreshAll(),
+    },
+    t(ui.refreshing ? 'refresh_all_busy' : ui.confirming ? 'refresh_all_confirm' : 'refresh_all_now'),
   );
 }
 

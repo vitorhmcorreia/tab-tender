@@ -24,7 +24,7 @@ for Chromium and for Firefox. The reasons behind the choices below are in [DECIS
 | `src/background/` | Browser events, the refresh engine, bookmarks, menus, badge, clipboard, and the rules for cleaning while browsing. |
 | `src/shared/` | Typed messages between pages and background, storage readers, translations. |
 | `src/popup/`, `src/options/`, `src/ui/` | The two pages, and the small DOM toolkit and theme they share. |
-| `src/content/typing-guard.ts` | Injected into tabs with a timer, and into tabs about to be closed (D24), and only when the typing safeguard is on. |
+| `src/content/typing-guard.ts` | Injected into tabs with a timer, into tabs about to be closed (D24) or refreshed by hand (D34), and only when the typing safeguard is on. |
 | `src/offscreen/` | A hidden page Chromium needs for copying (DECISIONS D11). |
 | `static/` | HTML, icons and texts, copied as they are. |
 | `src/manifest.json`, `scripts/build.mjs` | The common manifest, and the build that adds each browser's differences. |
@@ -97,6 +97,10 @@ Before writing, the engine checks that the user hasn't changed the timer in the 
 | `typing` | the text is sent, cleared or restored | message from the page, check every 30 s |
 | `locked`, `idle`, `offline` | unlock, keyboard or mouse use, network back | events, check every 60 s or 30 s |
 | `unloaded`, `excluded`, `internal` | the tab shows a normal page again | tab events; the clock then starts over, because the page is fresh |
+
+**"Refresh all open tabs now"** (D34) goes through the pages in ordinary windows, with or without a timer, half a second
+apart. It runs outside a pass, so it also works while paused. `reasonToSkip()` applies the reasons above except
+`viewing`, `locked` and `idle`. A skipped tab isn't put on hold, and a timer a tab already had starts over.
 
 **Which timer a tab has** is decided only by `resolveTimer()`, called whenever a tab or the settings change:
 

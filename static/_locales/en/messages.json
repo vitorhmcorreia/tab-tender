@@ -212,6 +212,15 @@
   "running": {
     "message": "Running"
   },
+  "refresh_all_now": {
+    "message": "Refresh all open tabs now"
+  },
+  "refresh_all_busy": {
+    "message": "Refreshing the open tabs…"
+  },
+  "refresh_all_confirm": {
+    "message": "Unsent text will be lost. Refresh anyway?"
+  },
   "running_none": {
     "message": "No timers yet. Pick an interval above to start one."
   },
@@ -235,6 +244,24 @@
   },
   "toast_stopped_other": {
     "message": "Stopped $1 timers"
+  },
+  "toast_refreshed_one": {
+    "message": "Refreshed $1 tab."
+  },
+  "toast_refreshed_other": {
+    "message": "Refreshed $1 tabs."
+  },
+  "toast_skipped": {
+    "message": "Skipped: $1."
+  },
+  "n_busy": {
+    "message": "$1 playing or with unsent text"
+  },
+  "n_unloaded": {
+    "message": "$1 not loaded"
+  },
+  "n_offline": {
+    "message": "$1 offline"
   },
   "toast_never": {
     "message": "$1 will never be refreshed."
@@ -447,7 +474,7 @@
     "message": "It has text I haven't sent"
   },
   "guard_typing_help": {
-    "message": "Needs permission to read web pages. Checks only tabs that have a timer or that Tab Tender is about to close. What you type is never stored or sent."
+    "message": "Needs permission to read web pages. Checks only tabs that have a timer or that Tab Tender is about to close or refresh. What you type is never stored or sent."
   },
   "guard_locked": {
     "message": "The screen is locked"

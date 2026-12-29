@@ -15,6 +15,7 @@ It makes no network requests of its own, has no account and collects nothing.
 
 - Refresh one tab, every tab in the window, or every tab, at 5, 10, 15 or 30 minutes or any interval from 30 seconds
   to 7 days (`45s`, `1h 30m`, `1:30`).
+- Refresh all open tabs once, without setting a timer.
 - Leave out pinned tabs, a page, or a whole site.
 - Write rules such as "refresh `grafana.example.com` every 5 minutes" that apply to matching tabs from then on.
 - A refresh waits while you're viewing the tab (and for 30 seconds after), while it plays sound, while the screen is

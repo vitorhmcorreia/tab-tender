@@ -25,6 +25,7 @@ import { updateCleaned, updateSettings, writeTabFact } from './store.ts';
 import {
   forgetTab,
   hasHeld,
+  refreshAll,
   refreshNow,
   replaceTab,
   restore,
@@ -205,6 +206,7 @@ serve({
   setEvenWhenViewing: after((a) => setEvenWhenViewing(a.tabId, a.value)),
   resumeRule: after((a) => resumeRule(a.tabId)),
   refreshNow: after((a) => refreshNow(a.tabId)),
+  refreshAll: after(refreshAll),
   setAll: after(async (a) => ({ count: await setAll(a.scope, a.intervalSec) })),
   stopAll: after(async (a) => ({ count: await stopTimers({ windowId: a.scope }) })),
   setPaused: after((a) => setPaused(a.paused)),

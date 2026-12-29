@@ -114,6 +114,9 @@ try {
     await chrome.alarms.create('tick', { when: Date.now() + 50 });
   });
   await eventually('it refreshes the page', () => hits.get('/a') === 2);
+  await act('refreshing all open tabs asks first', 'refresh-all', (el) => el.click());
+  await act('and can be confirmed', 'refresh-all', (el) => el.click());
+  await eventually('it refreshes the open page once more', () => hits.get('/a') === 3);
 
   await act('the Save panel opens', 'tab-save', (el) => el.click());
   await act('the folder gets a name', 'set-name', (el) => el.sendKeys('Set'));

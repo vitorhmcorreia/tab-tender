@@ -89,6 +89,8 @@ h2 {
 
 /* The current tab: the countdown is the thing people open the popup to see. */
 .now {
+  /* The panel scrolls when it is full. Without this, the card would be cut off instead. */
+  flex: none;
   position: relative;
   display: grid;
   gap: 8px;
