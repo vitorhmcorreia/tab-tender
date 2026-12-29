@@ -672,10 +672,10 @@
     "message": "After 10 minutes without mouse or keyboard. Leave this off for a dashboard on a second screen."
   },
   "toast_kept_one": {
-    "message": "$1 tab stayed open: it's playing or has unsent text."
+    "message": "$1 tab stayed open: it's playing, has unsent text or didn't answer."
   },
   "toast_kept_other": {
-    "message": "$1 tabs stayed open: they're playing or have unsent text."
+    "message": "$1 tabs stayed open: they're playing, have unsent text or didn't answer."
   },
   "save_present": {
     "message": "Everything is already in “$1”."

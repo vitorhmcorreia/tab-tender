@@ -111,7 +111,10 @@ async function saveNow(request: SaveRequest): Promise<SaveResult> {
   return { saved: bookmarkIds.length, closed: closed.length, kept, present: twins.length, folder: title };
 }
 
-/** Undo brings back a page, but not a call or a half-written text. Such tabs stay open. */
+/**
+ * Undo brings back a page, but not a call or a half-written text. Such tabs stay open, and
+ * so does one that doesn't answer, because it may hold text nobody knows about.
+ */
 async function spareBusy(
   tabs: readonly TabInfo[],
   settings: Settings,
@@ -122,7 +125,7 @@ async function spareBusy(
       if (tab.audible || (typeof heard === 'number' && Date.now() - heard < AUDIO_QUIET_MS)) return true;
       if (!settings.guards.typing || tab.discarded) return false;
       const page = await askPage(tab.id);
-      return page.typing || page.video;
+      return page.typing || page.video || page.silent;
     }),
   );
   const free = tabs.filter((_, i) => !busy[i]);

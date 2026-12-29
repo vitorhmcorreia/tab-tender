@@ -132,7 +132,7 @@ Saves go into a folder inside the parent folder, which is remembered by id. If a
 there, only pages it doesn't have are added. If creating a bookmark fails, those already created are removed.
 
 Saves, closes and undo run one at a time, so two quick saves can't create the folder twice. Closing leaves out tabs that
-are playing or hold unsent text, and says so (D24).
+are playing, hold unsent text or don't answer when asked for it, and says so (D24).
 
 Each save or close that did something stores one undo record. Undo removes only bookmarks this save created, removes the
 folder only if it is empty, and reopens closed tabs with their pin state, position and timer.

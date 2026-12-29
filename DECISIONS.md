@@ -174,6 +174,7 @@ video is ignored, because it is almost always decoration and would hold the refr
 Undo brings back a page, but not a call or half-written text. "Close tabs once saved" and "Close duplicates" leave such
 tabs open and say how many. With the typing safeguard on, this means running its script in tabs without a timer, when
 they are about to be closed; in a tab that stays open it remains until the page loads again. The privacy policy says so.
+A tab that doesn't answer in time stays open too (since 0.2.5): it may hold text, and closing it later costs one click.
 A duplicate with a timer is also kept, unless the remaining copy has one.
 
 ## D25. The popup offers the typing safeguard when a timer starts (2026-12-28)

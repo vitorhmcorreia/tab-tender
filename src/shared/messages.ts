@@ -15,7 +15,7 @@ export interface SaveRequest {
 export interface SaveResult {
   saved: number;
   closed: number;
-  /** Tabs that should have closed but are playing or hold unsent text. */
+  /** Tabs that should have closed but are playing, hold unsent text or didn't answer. */
   kept: number;
   /** Tabs left out because the folder already has them. */
   present: number;
