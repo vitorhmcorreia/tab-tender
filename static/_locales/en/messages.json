@@ -263,6 +263,9 @@
   "n_offline": {
     "message": "$1 offline"
   },
+  "n_silent": {
+    "message": "$1 not answering"
+  },
   "toast_never": {
     "message": "$1 will never be refreshed."
   },

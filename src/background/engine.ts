@@ -118,7 +118,11 @@ async function handle(timer: Timer): Promise<boolean> {
     },
     settings,
   );
-  reason ??= await pageReason(tab, settings);
+  if (!reason) {
+    // A tab with a timer was watched all along, and would have reported any text.
+    const answer = await pageReason(tab, settings);
+    if (answer !== 'silent') reason = answer;
+  }
 
   if (reason) {
     // Once the user has left the tab, the end of the wait is known.
@@ -142,19 +146,21 @@ async function handle(timer: Timer): Promise<boolean> {
 }
 
 /** What only the page itself knows. Slow, so ask it last. */
-async function pageReason(tab: TabInfo, settings: Settings): Promise<HoldReason | null> {
+async function pageReason(tab: TabInfo, settings: Settings): Promise<HoldReason | 'silent' | null> {
   if (!settings.guards.typing || tab.discarded) return null;
   const page = await askPage(tab.id);
   if (page.typing) return 'typing';
+  if (page.silent) return 'silent';
   return page.video && settings.guards.audio ? 'audio' : null;
 }
 
 /**
  * Why "Refresh all open tabs now" should leave this tab out, with or without a timer.
  * Whoever presses a button is at the computer and knows which tab they are looking at, so
- * neither counts.
+ * neither counts. Most of these tabs were never watched for typing, so one that doesn't
+ * answer (`silent`) may hold text nobody knows about.
  */
-export async function reasonToSkip(tab: TabInfo, settings: Settings): Promise<HoldReason | null> {
+export async function reasonToSkip(tab: TabInfo, settings: Settings): Promise<HoldReason | 'silent' | null> {
   const lastAudibleAt = await readTabFact('audible', tab.id);
   const reason = holdReason(
     { origin: 'all', evenWhenViewing: true },

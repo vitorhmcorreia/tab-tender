@@ -30,6 +30,8 @@ export interface RefreshAllResult {
   unloaded: number;
   excluded: number;
   offline: number;
+  /** Didn't answer when asked for unsent text. */
+  silent: number;
 }
 
 export interface SavedSet {

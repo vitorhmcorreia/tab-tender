@@ -30,11 +30,13 @@ export interface PageState {
   typing: boolean;
   /** A video is playing, with or without sound. */
   video: boolean;
+  /** The page didn't answer, and nothing says that it holds text. It may still do. */
+  silent: boolean;
 }
 
 /** Asks a page what a reload would interrupt. Only call it with the typing safeguard on. */
 export async function askPage(tabId: number): Promise<PageState> {
-  if (!(await hasPageAccess())) return { typing: false, video: false };
+  if (!(await hasPageAccess())) return { typing: false, video: false, silent: false };
   // The script can be missing, for example after an update. Then it looks for text now.
   await watchTyping(tabId, true);
   const frames = await answered(
@@ -49,8 +51,15 @@ export async function askPage(tabId: number): Promise<PageState> {
       }),
     }),
   );
-  if (frames === 'timeout') return { typing: (await readTabFact('typing', tabId)) === true, video: false };
-  return { typing: frames.some((f) => f.result?.typing), video: frames.some((f) => f.result?.video) };
+  if (frames === 'timeout') {
+    const typing = (await readTabFact('typing', tabId)) === true;
+    return { typing, video: false, silent: !typing };
+  }
+  return {
+    typing: frames.some((f) => f.result?.typing),
+    video: frames.some((f) => f.result?.video),
+    silent: false,
+  };
 }
 
 /** The result, `'timeout'` if the page doesn't answer, or an empty list if it refuses. */

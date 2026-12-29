@@ -82,7 +82,7 @@ See the [privacy policy](PRIVACY.md).
 - **Private windows are not supported**, on purpose: timers remember addresses, and private ones must not be stored.
 - **Unsent text is noticed only with your permission**, which the popup offers when you start a timer. Text typed
   *before* the timer was set is found in ordinary form fields; in rich editors and some web apps, only in the field you
-  used last.
+  used last. The same goes for "Refresh all open tabs now" and for closing, in tabs without a timer.
 - **Firefox doesn't tell extensions that the screen is locked.** Use "I'm away from the computer" there.
 - **"All tabs" means the tabs open now.** For tabs you open later, add a rule. `*` matches every page.
 - **Cleaning while browsing is careful.** Forms that send data (POST) are never touched, and a tracker can stay when removing it might

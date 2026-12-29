@@ -96,8 +96,8 @@ focus).
 *Since D29 it is also used for cleaning while browsing. Each use is switched on separately.*
 
 Noticing unsent text requires a script in the page. Everything else works without it, so it is off until the user turns
-it on and grants access. The script goes only into tabs with a timer or about to be closed (D24), answers yes or no, and
-never passes on the text.
+it on and grants access. The script goes only into tabs with a timer, tabs about to be closed (D24) and tabs about to be
+refreshed with all the others (D34). It answers yes or no, and never passes on the text.
 
 It compares each field with its content before the user typed. Comparing with the page's `defaultValue` seems simpler,
 but React and similar libraries keep that in step with what is typed, so changes would go unnoticed.
@@ -130,8 +130,9 @@ resetting on load would keep pushing the refresh away and make the countdown unp
 ## D17. Undo instead of confirmation (2026-12-28)
 
 Saving, closing duplicates and closing saved tabs happen at once and can be undone from the popup: for 10 seconds after
-the action, and again if the popup is opened within a minute of it. Two actions ask for a second click, because they
-have no undo: opening more than 20 tabs, and resetting the settings.
+the action, and again if the popup is opened within a minute of it. Three actions ask for a second click, because
+they have no undo: opening more than 20 tabs, resetting the settings, and refreshing all open tabs without the typing
+safeguard (D34).
 
 ## D18. Pinned, playing and visible tabs are never closed as duplicates (2026-12-28)
 
@@ -171,8 +172,9 @@ video is ignored, because it is almost always decoration and would hold the refr
 ## D24. Closing spares tabs that are busy (2026-12-28)
 
 Undo brings back a page, but not a call or half-written text. "Close tabs once saved" and "Close duplicates" leave such
-tabs open and say how many. With the typing safeguard on, this means running its script in tabs without a timer, only at
-that moment; the privacy policy says so. A duplicate with a timer is also kept, unless the remaining copy has one.
+tabs open and say how many. With the typing safeguard on, this means running its script in tabs without a timer, when
+they are about to be closed; in a tab that stays open it remains until the page loads again. The privacy policy says so.
+A duplicate with a timer is also kept, unless the remaining copy has one.
 
 ## D25. The popup offers the typing safeguard when a timer starts (2026-12-28)
 
@@ -274,13 +276,14 @@ every page).
 One press reloads every page in the ordinary windows once, pinned tabs included, and sets no timer. A tab that already
 has a timer starts its interval over.
 
-It reaches tabs the user can't see, so it leaves out those that are playing or hold unsent text, those a "never" rule
-covers, those without a connection, and unloaded ones, which load fresh when opened anyway (D13). The popup says how many
-and why. A tab being viewed, or left a moment ago, is refreshed: whoever presses the button expects it.
+It reaches tabs the user can't see, so it leaves out those that are playing, those a "never" rule covers, those without a
+connection, and unloaded ones, which load fresh when opened anyway (D13). With the typing safeguard on, it also leaves
+out those that hold unsent text and those that don't answer within the time limit: most were never watched, so silence
+says nothing about text. The popup says how many and why. A tab being viewed, or left a moment ago, is refreshed: whoever presses the button expects it.
 
 Without the typing safeguard nobody knows about unsent text, and a reload has no undo, so then the button asks for a
-second click (D17). With it, its script also runs in tabs without a timer, only at that moment; the privacy policy says
-so.
+second click (D17). With it, one click is enough, although text in a rich editor is only found in the field used last. Its
+script then also runs in tabs without a timer, as when closing (D24).
 
 Considered: only the tabs with a timer (the first draft; not what was asked for); following "Apply to" (two more clicks
 for the common case).

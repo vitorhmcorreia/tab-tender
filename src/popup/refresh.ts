@@ -192,6 +192,8 @@ function protect(view: View): HTMLElement | null {
 /** One refresh of everything that is open. It sets no timer. */
 function everyPage(view: View): HTMLElement | null {
   if (!view.tabs.some((x) => isWebPage(x.url))) return null;
+  // The safeguard can be switched on after the first click.
+  if (view.settings.guards.typing) ui.confirming = false;
   const refreshAll = async (): Promise<void> => {
     // Without the safeguard nobody knows whether a tab holds unsent text, and there is no undo.
     if (!view.settings.guards.typing && !ui.confirming) {
@@ -202,17 +204,20 @@ function everyPage(view: View): HTMLElement | null {
     }
     ui.confirming = false;
     ui.refreshing = true;
+    const before = document.getElementById('toast-action');
     view.redraw();
     const done = await view.ask('refreshAll', {});
     ui.refreshing = false;
     view.redraw();
     // This can take a while. Don't take away the Undo of something done in the meantime.
-    if (!done || document.getElementById('toast-action')) return;
+    const undo = document.getElementById('toast-action');
+    if (!done || (undo && undo !== before)) return;
     const skipped = [
       done.busy ? t('n_busy', done.busy) : '',
       done.unloaded ? t('n_unloaded', done.unloaded) : '',
       done.excluded ? t('n_excluded', done.excluded) : '',
       done.offline ? t('n_offline', done.offline) : '',
+      done.silent ? t('n_silent', done.silent) : '',
     ].filter(Boolean);
     toast(
       plural('toast_refreshed', done.refreshed) +

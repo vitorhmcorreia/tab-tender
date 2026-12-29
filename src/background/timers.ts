@@ -130,7 +130,8 @@ export function refreshAll(): Promise<RefreshAllResult> {
 }
 
 async function refreshEach(): Promise<RefreshAllResult> {
-  const result: RefreshAllResult = { refreshed: 0, busy: 0, unloaded: 0, excluded: 0, offline: 0 };
+  const result: RefreshAllResult = { refreshed: 0, busy: 0, unloaded: 0, excluded: 0, offline: 0, silent: 0 };
+  const startedAt = Date.now();
   let wait = false;
   for (const { id } of await queryTabs({})) {
     if (wait) await gap();
@@ -140,7 +141,14 @@ async function refreshEach(): Promise<RefreshAllResult> {
     if (!tab || !isWebPage(tab.url)) continue;
     const reason = await reasonToSkip(tab, await readSettings());
     if (reason) {
-      result[reason === 'unloaded' || reason === 'excluded' || reason === 'offline' ? reason : 'busy']++;
+      const known = reason in result ? (reason as Exclude<keyof RefreshAllResult, 'refreshed'>) : 'busy';
+      result[known]++;
+      continue;
+    }
+    // Its own timer can have come first.
+    const { timers } = await readState();
+    if (timers.some((t) => t.tabId === id && (t.lastRefreshAt ?? 0) >= startedAt)) {
+      result.refreshed++;
       continue;
     }
     try {

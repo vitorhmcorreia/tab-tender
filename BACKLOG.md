@@ -18,7 +18,9 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Stop after a number of refreshes, or when a text appears.
 - Apply "all tabs" to tabs opened later, without writing a rule.
 - Private windows, with timers kept only in memory (D14).
-- Notice text typed before the timer was set in every rich editor, not only the one used last.
+- Notice text typed before the timer was set, or in a tab without one, in every rich editor, not only the one used last.
+- When closing tabs, keep one open that doesn't answer in time, as "Refresh all open tabs now" does (D34). Now it closes,
+  even if it holds text.
 - Pages that were the result of a sent form make the browser ask before reloading. Detect them and hold.
 
 ## Saving and tidying

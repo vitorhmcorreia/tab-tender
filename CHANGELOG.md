@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- "Refresh all open tabs now" leaves out a page that doesn't answer when asked for unsent text. Before, its text was lost.
+- It also shows its result when an Undo was still on screen, stops asking for a second click once "It has text I haven't
+  sent" is on, and doesn't refresh a tab twice when its timer is due at that moment.
+- Correction to the notes for 0.2.4: unsent text is only noticed with "It has text I haven't sent" on. Without it, the
+  button asks first.
+
 ## 0.2.4 (2026-12-29)
 
 - "Refresh all open tabs now" in the Refresh panel reloads every open page once, without a timer. It leaves out tabs that

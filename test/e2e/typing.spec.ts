@@ -155,6 +155,42 @@ test('"Refresh all open tabs now" spares the tab with a draft', async ({ context
   expect(await draft.locator('#note').inputValue()).toBe('half a letter');
 });
 
+test('"Refresh all open tabs now" spares a page that does not answer', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  await setSettings(worker, (s) => (s.guards.typing = true));
+  const draft = await open(context, site.url('/draft'));
+  await draft.locator('#note').fill('half a letter');
+  const ui = await popup(await open(context, site.url('/b')));
+  await draft.evaluate(() => {
+    setTimeout(() => {
+      const end = Date.now() + 7000;
+      while (Date.now() < end);
+    }, 50);
+  });
+  await ui.waitForTimeout(200);
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  await expect(ui.getByText('Refreshed 1 tab. Skipped: 1 not answering.')).toBeVisible({ timeout: 10_000 });
+  expect(await draft.locator('#note').inputValue()).toBe('half a letter');
+  expect(site.hits('/draft')).toBe(1);
+});
+
+test('"Refresh all open tabs now" stops asking once the safeguard is on', async ({
+  context,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await ui.getByRole('button', { name: '5m', exact: true }).click();
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  await expect(ui.getByRole('button', { name: 'Unsent text will be lost' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Turn on' }).click();
+  await expect(ui.getByRole('button', { name: 'Refresh all open tabs now' })).toBeVisible();
+});
+
 test('a tab whose rule was stopped is not watched', async ({ context, worker, site, popup }) => {
   await setSettings(worker, (s) => {
     s.guards.typing = true;

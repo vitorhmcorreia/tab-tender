@@ -147,6 +147,45 @@ test('the end of "Refresh all open tabs now" leaves the Undo of a save alone', a
   await expect(ui.getByRole('button', { name: 'Undo' })).toBeVisible();
 });
 
+test('the result of "Refresh all open tabs now" replaces an Undo from before', async ({
+  context,
+  site,
+  popup,
+}) => {
+  const ui = await popup(await open(context, site.url('/a')));
+  await ui.getByRole('tab', { name: 'Save' }).click();
+  await ui.getByRole('button', { name: /^Save 1 tab/ }).click();
+  await expect(ui.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await ui.getByRole('tab', { name: 'Refresh' }).click();
+  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+  await ui.getByRole('button', { name: 'Unsent text will be lost' }).click();
+  await expect(ui.getByText('Refreshed 1 tab.')).toBeVisible();
+});
+
+test('"Refresh all open tabs now" and a due timer do not refresh a tab twice', async ({
+  context,
+  worker,
+  site,
+  popup,
+}) => {
+  const paths = ['/a', '/b', '/c', '/d', '/e'];
+  const tabs = [];
+  for (const path of paths) tabs.push(await open(context, site.url(path)));
+  const ui = await popup(tabs[0]!);
+  await api(ui, 'setAll', { scope: null, intervalSec: 600 });
+  // The timers go through the tabs the other way round, so that the two meet in the middle.
+  await worker.evaluate(async () => {
+    const { state } = await chrome.storage.local.get<{ state: { timers: { dueAt: number }[] } }>('state');
+    const timers = state.timers.map((t, i) => ({ ...t, dueAt: Date.now() - 1 - i }));
+    await chrome.storage.session.set({ attention: { tabId: -1, left: {} } });
+    await chrome.storage.local.set({ state: { ...state, timers } });
+    await chrome.alarms.create('tick', { when: Date.now() + 1 });
+  });
+  await api(ui, 'refreshAll');
+  await ui.waitForTimeout(1500);
+  expect(paths.map((path) => site.hits(path))).toEqual([2, 2, 2, 2, 2]);
+});
+
 test('rules start and stop with the address, and "never" ends a running timer', async ({
   context,
   worker,

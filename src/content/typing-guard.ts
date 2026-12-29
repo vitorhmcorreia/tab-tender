@@ -1,7 +1,8 @@
 import type { TypingReport } from '../shared/messages.ts';
 
 /**
- * Runs in pages that have a timer, only when the user turned the typing safeguard on.
+ * Runs in pages that have a timer or are about to be closed or refreshed with all others,
+ * only when the user turned the typing safeguard on.
  * It answers one yes/no question, "is there unsaved text here?", and never sends or
  * stores what was typed.
  */

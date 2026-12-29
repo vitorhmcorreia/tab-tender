@@ -115,6 +115,10 @@ try {
   });
   await eventually('it refreshes the page', () => hits.get('/a') === 2);
   await act('refreshing all open tabs asks first', 'refresh-all', (el) => el.click());
+  await eventually('and has not refreshed anything yet', async () => {
+    const label = await driver.findElement(By.id('refresh-all')).getText();
+    return label.startsWith('Unsent text will be lost') && hits.get('/a') === 2;
+  });
   await act('and can be confirmed', 'refresh-all', (el) => el.click());
   await eventually('it refreshes the open page once more', () => hits.get('/a') === 3);
 
