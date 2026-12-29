@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.5 (2026-12-29)
 
+- With "It has text I haven't sent" on, closing saved or duplicate tabs leaves a page open that doesn't answer when asked
+  for unsent text. Before, it was closed and its text was lost.
 - "Refresh all open tabs now" leaves out a page that doesn't answer when asked for unsent text. Before, its text was lost.
 - It also shows its result when an Undo was still on screen, stops asking for a second click once "It has text I haven't
   sent" is on, and doesn't refresh a tab twice when its timer is due at that moment.
