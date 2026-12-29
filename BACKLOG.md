@@ -19,6 +19,9 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 - Apply "all tabs" to tabs opened later, without writing a rule.
 - Private windows, with timers kept only in memory (D14).
 - Notice text typed before the timer was set, or in a tab without one, in every rich editor, not only the one used last.
+- Hold a timed refresh when the page doesn't answer and nothing is known about its text, for example a sleeping tab after an
+  update of the extension (D12). It needs a limit, or such a tab is never refreshed.
+- "Refresh all open tabs now" asks pages that don't answer one after another, about three seconds each. Ask several at once.
 - Pages that were the result of a sent form make the browser ask before reloading. Detect them and hold.
 
 ## Saving and tidying

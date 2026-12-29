@@ -8,13 +8,14 @@ export const hasPageAccess = (): Promise<boolean> => chrome.permissions.contains
 /**
  * Starts watching a tab for typing. Safe to call repeatedly. `scan` also looks for text
  * that was there before; after a page load that would only find what the browser filled in.
+ * Returns whether that was done in time. A page that refuses scripts counts as done.
  */
-export async function watchTyping(tabId: number, scan: boolean): Promise<void> {
-  if (!(await hasPageAccess())) return;
+export async function watchTyping(tabId: number, scan: boolean): Promise<boolean> {
+  if (!(await hasPageAccess())) return true;
   const target = { tabId, allFrames: true };
   // Browser pages, stores and error pages refuse scripts. There is nothing to lose there.
   // A frozen tab never answers, so nobody may wait for it forever.
-  await answered(
+  const done = await answered(
     chrome.scripting.executeScript({ target, files: ['typing-guard.js'] }).then(() =>
       chrome.scripting.executeScript({
         target,
@@ -23,6 +24,7 @@ export async function watchTyping(tabId: number, scan: boolean): Promise<void> {
       }),
     ),
   );
+  return done !== 'timeout';
 }
 
 export interface PageState {
@@ -30,7 +32,7 @@ export interface PageState {
   typing: boolean;
   /** A video is playing, with or without sound. */
   video: boolean;
-  /** The page didn't answer, and nothing says that it holds text. It may still do. */
+  /** The page didn't answer in time, and nothing says that it holds text. It may still do. */
   silent: boolean;
 }
 
@@ -38,7 +40,7 @@ export interface PageState {
 export async function askPage(tabId: number): Promise<PageState> {
   if (!(await hasPageAccess())) return { typing: false, video: false, silent: false };
   // The script can be missing, for example after an update. Then it looks for text now.
-  await watchTyping(tabId, true);
+  const looked = await watchTyping(tabId, true);
   const frames = await answered(
     chrome.scripting.executeScript({
       target: { tabId, allFrames: true },
@@ -55,11 +57,9 @@ export async function askPage(tabId: number): Promise<PageState> {
     const typing = (await readTabFact('typing', tabId)) === true;
     return { typing, video: false, silent: !typing };
   }
-  return {
-    typing: frames.some((f) => f.result?.typing),
-    video: frames.some((f) => f.result?.video),
-    silent: false,
-  };
+  const typing = frames.some((f) => f.result?.typing);
+  // A page that wakes up late can answer "no text" before the script has looked for any.
+  return { typing, video: frames.some((f) => f.result?.video), silent: !looked && !typing };
 }
 
 /** The result, `'timeout'` if the page doesn't answer, or an empty list if it refuses. */

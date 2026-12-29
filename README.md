@@ -27,8 +27,8 @@ It makes no network requests of its own, has no account and collects nothing.
 
 - Save all tabs into a dated folder, without pinned tabs, repeats or tracking parameters.
 - See exactly what will be saved, and untick what you don't want.
-- Optionally close the tabs afterwards. Tabs that are playing stay open, as do tabs with unsent text if you gave the
-  permission above. Undo brings the closed ones back.
+- Optionally close the tabs afterwards. Tabs that are playing stay open. If you gave the permission above, so do tabs
+  with unsent text and tabs that don't answer when asked for it. Undo brings the closed ones back.
 - Open a saved folder again as a set of tabs.
 
 **Tidy up**

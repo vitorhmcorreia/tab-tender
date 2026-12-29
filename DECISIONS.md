@@ -102,8 +102,10 @@ refreshed with all the others (D34). It answers yes or no, and never passes on t
 It compares each field with its content before the user typed. Comparing with the page's `defaultValue` seems simpler,
 but React and similar libraries keep that in step with what is typed, so changes would go unnoticed.
 
-If the browser has frozen the tab and it doesn't answer, the last reported state is used. Adding the script and asking
-it each wait at most 1.5 seconds.
+If the browser has frozen the tab and it doesn't answer, a timer uses the last reported state, and refreshes if there is
+none. Text typed before the script got in is then lost, but waiting could mean never refreshing a sleeping tab. Closing tabs (D24) and
+"Refresh all open tabs now" (D34) leave such a tab alone, because most of those tabs never reported anything.
+Adding the script and asking it each wait at most 1.5 seconds.
 
 ## D13. "All tabs" doesn't wake unloaded tabs (2026-12-28)
 

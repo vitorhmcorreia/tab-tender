@@ -21,14 +21,17 @@ const isWatched = (worker: Worker, url: string): Promise<boolean> =>
     return frame?.result ?? false;
   }, url);
 
+/** Long enough never to answer, and just long enough to answer only the second question. */
+const STALLS = { never: 7000, late: 2600 };
+
 /** Keeps a page too busy to answer for a while. */
-async function stall(tab: Page): Promise<void> {
-  await tab.evaluate(() => {
+async function stall(tab: Page, ms: number): Promise<void> {
+  await tab.evaluate((ms) => {
     setTimeout(() => {
-      const end = Date.now() + 7000;
+      const end = Date.now() + ms;
       while (Date.now() < end);
     }, 50);
-  });
+  }, ms);
   await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
@@ -154,20 +157,27 @@ test('closing saved tabs spares the one with a draft', async ({ context, worker,
   expect(await draft.locator('#note').inputValue()).toBe('half a letter');
 });
 
-test('closing saved tabs spares one that does not answer', async ({ context, worker, site, popup }) => {
-  await setSettings(worker, (s) => {
-    s.guards.typing = true;
-    s.save.closeAfter = true;
+for (const [when, ms] of Object.entries(STALLS)) {
+  test(`closing saved tabs spares one that does not answer in time: ${when}`, async ({
+    context,
+    worker,
+    site,
+    popup,
+  }) => {
+    await setSettings(worker, (s) => {
+      s.guards.typing = true;
+      s.save.closeAfter = true;
+    });
+    const draft = await open(context, site.url('/draft'));
+    await draft.locator('#note').fill('half a letter');
+    const ui = await popup(await open(context, site.url('/b')));
+    await ui.getByRole('tab', { name: 'Save' }).click();
+    await stall(draft, ms);
+    await ui.getByRole('button', { name: /^Save 2 tabs/ }).click();
+    await expect(ui.getByText('Closed 1 tab. 1 tab stayed open')).toBeVisible({ timeout: 10_000 });
+    expect(await draft.locator('#note').inputValue()).toBe('half a letter');
   });
-  const draft = await open(context, site.url('/draft'));
-  await draft.locator('#note').fill('half a letter');
-  const ui = await popup(await open(context, site.url('/b')));
-  await ui.getByRole('tab', { name: 'Save' }).click();
-  await stall(draft);
-  await ui.getByRole('button', { name: /^Save 2 tabs/ }).click();
-  await expect(ui.getByText('Closed 1 tab. 1 tab stayed open')).toBeVisible({ timeout: 10_000 });
-  expect(await draft.locator('#note').inputValue()).toBe('half a letter');
-});
+}
 
 test('"Refresh all open tabs now" spares the tab with a draft', async ({ context, worker, site, popup }) => {
   await setSettings(worker, (s) => (s.guards.typing = true));
@@ -181,22 +191,24 @@ test('"Refresh all open tabs now" spares the tab with a draft', async ({ context
   expect(await draft.locator('#note').inputValue()).toBe('half a letter');
 });
 
-test('"Refresh all open tabs now" spares a page that does not answer', async ({
-  context,
-  worker,
-  site,
-  popup,
-}) => {
-  await setSettings(worker, (s) => (s.guards.typing = true));
-  const draft = await open(context, site.url('/draft'));
-  await draft.locator('#note').fill('half a letter');
-  const ui = await popup(await open(context, site.url('/b')));
-  await stall(draft);
-  await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
-  await expect(ui.getByText('Refreshed 1 tab. Skipped: 1 not answering.')).toBeVisible({ timeout: 10_000 });
-  expect(await draft.locator('#note').inputValue()).toBe('half a letter');
-  expect(site.hits('/draft')).toBe(1);
-});
+for (const [when, ms] of Object.entries(STALLS)) {
+  test(`"Refresh all open tabs now" spares a page that does not answer in time: ${when}`, async ({
+    context,
+    worker,
+    site,
+    popup,
+  }) => {
+    await setSettings(worker, (s) => (s.guards.typing = true));
+    const draft = await open(context, site.url('/draft'));
+    await draft.locator('#note').fill('half a letter');
+    const ui = await popup(await open(context, site.url('/b')));
+    await stall(draft, ms);
+    await ui.getByRole('button', { name: 'Refresh all open tabs now' }).click();
+    await expect(ui.getByText('Refreshed 1 tab. Skipped: 1')).toBeVisible({ timeout: 10_000 });
+    expect(await draft.locator('#note').inputValue()).toBe('half a letter');
+    expect(site.hits('/draft')).toBe(1);
+  });
+}
 
 test('"Refresh all open tabs now" stops asking once the safeguard is on', async ({
   context,

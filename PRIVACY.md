@@ -25,9 +25,9 @@ contact that website, exactly as if you had done it.
 
 If you turn on "It has text I haven't sent", the extension asks for access to websites. It then runs a small script in
 tabs that have a timer, and in tabs you ask it to close or to refresh all at once, to find out whether a field was changed
-or a video is playing. In a tab that stays open because of that, the script keeps answering until the page is loaded
-again. Only "yes" or "no" leaves the page. What you type is never stored or sent. Turning the option off, or resetting
-the settings, gives the access back, unless the option below still needs it.
+or a video is playing. In a tab that is left open or not refreshed because of the answer, or because there was none, the
+script stays until the page is loaded again. Only "yes" or "no" leaves the page. What you type is never stored or sent.
+Turning the option off, or resetting the settings, gives the access back, unless the option below still needs it.
 
 If you turn on "Also clean addresses while I browse", it asks for the same access. The browser then removes trackers from
 the address of each page you open, before asking the website for it. The extension sees these addresses in order to

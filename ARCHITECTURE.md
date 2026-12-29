@@ -114,7 +114,8 @@ start it again there. It lasts until the tab closes or leaves the rule's pages, 
 
 **Watching for unsent text.** `guardTyping()` runs after every change to timers and makes sure each timed tab has the
 script, however it got its timer. Before a refresh the script is added again if it is missing, for example after an
-update, and then looks for text that is already there.
+update, and then looks for text that is already there. If the page doesn't answer in time, the last reported state counts
+(D12).
 
 **While paused** the clock stands still: `clock()` returns the moment of the pause, and everything set meanwhile counts
 from there. Resuming moves all timers by the length of the pause.

@@ -139,15 +139,20 @@ async function refreshEach(): Promise<RefreshAllResult> {
     // With many tabs this takes a while, so look at each one only when its turn comes.
     const tab = await getTab(id).catch(() => null);
     if (!tab || !isWebPage(tab.url)) continue;
+    // Its own timer can come first, also while the page is being asked.
+    const alreadyDone = async (): Promise<boolean> =>
+      (await readState()).timers.some((t) => t.tabId === id && (t.lastRefreshAt ?? 0) >= startedAt);
+    if (await alreadyDone()) {
+      result.refreshed++;
+      continue;
+    }
     const reason = await reasonToSkip(tab, await readSettings());
     if (reason) {
       const known = reason in result ? (reason as Exclude<keyof RefreshAllResult, 'refreshed'>) : 'busy';
       result[known]++;
       continue;
     }
-    // Its own timer can have come first.
-    const { timers } = await readState();
-    if (timers.some((t) => t.tabId === id && (t.lastRefreshAt ?? 0) >= startedAt)) {
+    if (await alreadyDone()) {
       result.refreshed++;
       continue;
     }

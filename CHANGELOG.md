@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A page that answers late, about two seconds after being asked for unsent text, no longer loses it when you close tabs or
+  refresh all open tabs. 0.2.5 fixed this only for pages that don't answer at all.
+- "Refresh all open tabs now" counts a tab as refreshed, not as skipped, if its timer had just refreshed it.
+
 ## 0.2.5 (2026-12-29)
 
 - With "It has text I haven't sent" on, closing saved or duplicate tabs leaves a page open that doesn't answer when asked

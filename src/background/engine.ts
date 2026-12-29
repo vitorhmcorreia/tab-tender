@@ -119,7 +119,8 @@ async function handle(timer: Timer): Promise<boolean> {
     settings,
   );
   if (!reason) {
-    // A tab with a timer was watched all along, and would have reported any text.
+    // Most tabs with a timer were watched all along, and would have reported any text. Waiting
+    // for an answer could mean never refreshing a tab the browser has put to sleep.
     const answer = await pageReason(tab, settings);
     if (answer !== 'silent') reason = answer;
   }
@@ -150,8 +151,8 @@ async function pageReason(tab: TabInfo, settings: Settings): Promise<HoldReason 
   if (!settings.guards.typing || tab.discarded) return null;
   const page = await askPage(tab.id);
   if (page.typing) return 'typing';
-  if (page.silent) return 'silent';
-  return page.video && settings.guards.audio ? 'audio' : null;
+  if (page.video && settings.guards.audio) return 'audio';
+  return page.silent ? 'silent' : null;
 }
 
 /**
