@@ -290,3 +290,16 @@ script then also runs in tabs without a timer, as when closing (D24).
 
 Considered: only the tabs with a timer (the first draft; not what was asked for); following "Apply to" (two more clicks
 for the common case).
+
+## D35. Syncing settings waits for the stores (2026-12-30)
+
+`storage.sync` would carry settings and rules between browsers signed in to the same account. What it stores belongs to
+the extension's ID. On Chromium a copy loaded from a folder gets an ID made from the folder's path (checked), so copies in
+different folders would not share anything. Installed from one store, it has the same ID everywhere. The Firefox package
+already names its ID. That Edge really syncs this data isn't confirmed; it has to be tried with the store version before
+anything is built.
+
+Considered: a fixed `key` in the manifest, which gives the folder copies one ID now. The browser treats a new ID as a new
+extension, without its settings and website access, and the store version would bring that move a second time.
+Exporting and importing the settings by hand covers the time until then, except for the two options that need website
+access: an import never turns them on.

@@ -46,10 +46,9 @@ Ideas that are not in the current version, roughly in order of value. Nothing he
 
 ## Under the hood
 
-- Sync settings and rules between browsers with `storage.sync`, optional and off by default. Waits for the stores: synced
-  data belongs to an extension ID, and a copy loaded from a folder gets its ID from the folder's path. Leave out what
-  belongs to one computer (timers, the favorites folder, cleaned links, website access), split the data (8 KB per item),
-  and update the privacy policy, because rules contain addresses.
+- Sync settings and rules between browsers with `storage.sync`, once the extension is in the stores (D35). Optional and off
+  by default. Leave out what belongs to one computer: timers, the favorites folder, cleaned links, website access and the
+  two options that need it. Split the data (8 KB per item), and update the privacy policy, because rules contain addresses.
 - Update the tracker list separately from the extension. This would be its first network request, so it must be optional.
 - Upload new versions to the stores from the release workflow.
 - `web-ext`, used only to check the Firefox package, depends on libraries with open security advisories (`npm audit`). None

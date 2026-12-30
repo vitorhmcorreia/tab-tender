@@ -179,9 +179,19 @@ test('"Refresh all open tabs now" and a due timer do not refresh a tab twice', a
     const timers = state.timers.map((t, i) => ({ ...t, dueAt: Date.now() - 1 - i }));
     await chrome.storage.session.set({ attention: { tabId: -1, left: {} } });
     await chrome.storage.local.set({ state: { ...state, timers } });
-    await chrome.alarms.create('tick', { when: Date.now() + 1 });
   });
-  await api(ui, 'refreshAll');
+  // The button first: a tab its timer refreshed before that is rightly refreshed again.
+  const answer = await ui.evaluate(async (): Promise<unknown> => {
+    const reply: Promise<unknown> = chrome.runtime.sendMessage({
+      kind: 'api',
+      method: 'refreshAll',
+      arg: {},
+    });
+    await chrome.alarms.create('tick', { when: Date.now() + 1 });
+    return reply;
+  });
+  // Those the timer had just refreshed count too.
+  expect(answer).toMatchObject({ value: { refreshed: 5, busy: 0 } });
   await ui.waitForTimeout(1500);
   expect(paths.map((path) => site.hits(path))).toEqual([2, 2, 2, 2, 2]);
 });
