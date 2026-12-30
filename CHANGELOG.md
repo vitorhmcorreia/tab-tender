@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.6 (2026-12-30)
 
 - A page that answers late, about two seconds after being asked for unsent text, no longer loses it when you close tabs or
   refresh all open tabs. 0.2.5 fixed this only for pages that don't answer at all.
